@@ -1,3 +1,5 @@
+# CURRENTLY WORKING ON A NEW ARCHITECTURE, THIS CODE MAY BE OUTDATED
+
 # XG7Plugins
 ## Core Plugin for other plugins of XG7 series
 
