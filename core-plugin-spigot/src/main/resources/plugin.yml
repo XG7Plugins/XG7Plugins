@@ -1,0 +1,7 @@
+name: 7Plugins
+version: '${version}'
+main: com.xg7plugins.SevenCore
+api-version: '1.13'
+
+softdepend:
+  - PlaceholderAPI

@@ -24,6 +24,7 @@ public interface Platform {
     CorePlugin getCore();
 
     void initialize(CorePlugin plugin);
+    void enable();
 
     CommandActor getConsoleActor();
     PlatformPlayer getPlayer(Object player);

@@ -14,7 +14,7 @@ public interface EventBus {
         Arrays.asList(listeners).forEach(l -> registerListener(plugin, l));
     }
     default void registerPluginListeners(Plugin plugin) {
-        plugin.loadEvents().forEach(l -> registerListener(plugin, l));
+        plugin.loadEventListeners().forEach(l -> registerListener(plugin, l));
     }
 
     default Set<RegisteredHandler> getRegisteredHandlers(Plugin plugin) {

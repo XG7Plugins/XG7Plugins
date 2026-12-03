@@ -1,0 +1,40 @@
+plugins {
+    id 'java'
+    id 'com.gradleup.shadow' version '8.3.11'
+}
+
+group = 'com.xg7plugins'
+version = '2.0-SNAPSHOT'
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://repo.extendedclip.com/releases/' }
+}
+
+dependencies {
+
+    implementation project(':core-api')
+    implementation project(':core-platform-spigot')
+
+    compileOnly 'net.kyori:adventure-api:4.26.1'
+
+    compileOnly 'org.spigotmc:spigot-api:1.16.5-R0.1-SNAPSHOT'
+    compileOnly 'me.clip:placeholderapi:2.12.3'
+}
+
+processResources {
+    def props = [version: project.version]
+    inputs.properties props
+    filteringCharset 'UTF-8'
+    filesMatching('plugin.yml') {
+        expand props
+    }
+}
+
+tasks.named('assemble') {
+    dependsOn(tasks.named('shadowJar'))
+}
+
+test {
+    useJUnitPlatform()
+}

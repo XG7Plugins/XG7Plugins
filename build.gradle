@@ -1,6 +1,7 @@
 plugins {
     id 'java'
     id 'maven-publish'
+    id 'xyz.jpenilla.run-paper' version '3.0.2'
 }
 
 group = 'com.xg7plugins'
@@ -15,14 +16,17 @@ allprojects {
 
         compileOnly 'org.projectlombok:lombok:1.18.48'
         annotationProcessor 'org.projectlombok:lombok:1.18.48'
+        compileOnly 'org.jetbrains:annotations:26.0.2-1'
 
         testCompileOnly 'org.projectlombok:lombok:1.18.48'
         testAnnotationProcessor 'org.projectlombok:lombok:1.18.48'
+        testCompileOnly 'org.jetbrains:annotations:26.0.2-1'
     }
 
     java {
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(8)
+        }
     }
 
     tasks.withType(JavaCompile).configureEach {
@@ -35,6 +39,20 @@ allprojects {
         maven { url = 'https://hub.spigotmc.org/nexus/content/repositories/snapshots/' }
         maven { url = 'https://oss.sonatype.org/content/groups/public/' }
     }
+}
+
+evaluationDependsOn(':core-plugin-spigot')
+
+runPaper {
+    disablePluginJarDetection()
+}
+
+tasks.named('runServer') {
+    minecraftVersion('1.21.11')
+    javaLauncher.set(javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(21)
+    })
+    pluginJars.from(project(':core-plugin-spigot').tasks.named('shadowJar').flatMap { it.archiveFile })
 }
 
 publishing {

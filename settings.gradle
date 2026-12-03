@@ -3,3 +3,4 @@ rootProject.name = 'XG7Core'
 include 'core-api'
 
 include 'core-platform-spigot'
+include 'core-plugin-spigot'

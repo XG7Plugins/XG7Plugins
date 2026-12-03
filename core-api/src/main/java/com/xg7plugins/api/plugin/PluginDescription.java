@@ -1,5 +1,7 @@
 package com.xg7plugins.api.plugin;
 
+import lombok.Value;
+
 import java.util.Set;
 
 public interface PluginDescription {
@@ -10,21 +12,23 @@ public interface PluginDescription {
     int metricsId();
 
     String mainCommand();
-    String commandPrefixes();
+    String[] commandPrefixes();
 
-    String asciiArt();
+    String[] asciiArt();
 
     Set<Collaborator> collaborators();
-    Set<BetaTesters> betaTesters();
+    Set<BetaTester> betaTesters();
 
-    interface Collaborator {
-        String uuid();
-        String name();
-        String role();
+    @Value(staticConstructor = "of")
+    class Collaborator {
+        String uuid;
+        String name;
+        String role;
     }
 
-    interface BetaTesters {
-        String uuid();
-        String name();
+    @Value(staticConstructor = "of")
+    class BetaTester {
+        String uuid;
+        String name;
     }
 }

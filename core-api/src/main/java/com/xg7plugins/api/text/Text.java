@@ -48,7 +48,7 @@ public class Text {
     public Text processFor(Plugin plugin, CommandActor actor) {
         if (this.text == null || this.text.isEmpty()) return this;
 
-        for (TextProcessor processor : plugin.getPlatform().getTextProvider().getTextProcessors()) {
+        for (TextProcessor processor : CorePlugin.get().getPlatform().getTextProvider().getTextProcessors()) {
             this.text = processor.process(plugin, this.text, actor);
             if (this.text == null || this.text.isEmpty()) break;
         }
@@ -230,7 +230,7 @@ public class Text {
 
         processFor(plugin, actor);
 
-        TextProvider textProvider = plugin.getPlatform().getTextProvider();
+        TextProvider textProvider = CorePlugin.get().getPlatform().getTextProvider();
 
         if (this.senderTag == null || !textProvider.isAValidTag(this.senderTag)) {
             textProvider.getSender("CHAT").send(actor, this);

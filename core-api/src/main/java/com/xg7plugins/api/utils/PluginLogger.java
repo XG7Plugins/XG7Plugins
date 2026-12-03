@@ -15,10 +15,10 @@ public class PluginLogger {
 
     private final Plugin plugin;
     private final Logger logger;
-    private Predicate<String> channelFilter;
+    private Predicate<String> channelFilter = channel -> LOGGING_ENABLED;
 
     public void setChannelFilter(Predicate<String> filter) {
-        this.channelFilter = filter != null ? filter : channel -> LOGGING_ENABLED;
+        this.channelFilter = filter != null ? filter : channelFilter;
     }
 
     public void log(String message) {

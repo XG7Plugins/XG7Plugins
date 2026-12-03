@@ -50,18 +50,13 @@ public final class CorePlugin implements Plugin {
     }
 
     @Override
-    public void setEnabled(boolean enabled) {
-        host.setEnabled(enabled);
+    public void setPluginEnabled(boolean enabled) {
+        host.setPluginEnabled(enabled);
     }
 
     @Override
-    public boolean isEnabled() {
-        return host.isEnabled();
-    }
-
-    @Override
-    public List<Listener> loadEvents() {
-        return Plugin.super.loadEvents();
+    public boolean isPluginEnabled() {
+        return host.isPluginEnabled();
     }
 
     @Override
@@ -94,6 +89,12 @@ public final class CorePlugin implements Plugin {
 
         PluginLogger logger = plugin.getPluginLogger();
         logger.log("Loading plugin " + plugin.name() + "...");
+
+        if (isHost(plugin)) {
+            logger.log("Loading platform...");
+            platform.initialize(this);
+        }
+
         plugin.onPluginLoad();
 
         logger.info("load", "Loading platform hooks & metrics...");
@@ -119,14 +120,19 @@ public final class CorePlugin implements Plugin {
 
         logger.log("Enabling plugin " + plugin.getPrefix() + "...");
 
+        if (isHost(plugin)) {
+            logger.log("Enabling platform...");
+            platform.enable();
+        }
+
         // TODO: Modules initializing
 
         logger.info("load", "Registering listeners...");
-        platform.getEventBus().registerListeners(plugin);
+        platform.getEventBus().registerPluginListeners(plugin);
         platform.onPluginEnable(plugin);
 
         plugin.onPluginEnable();
-        plugin.setEnabled(true);
+        plugin.setPluginEnabled(true);
 
         logger.log("Plugin " + plugin.getPrefix() + " enabled in " + (System.currentTimeMillis() - msEnabling) + "ms.");
     }
@@ -152,7 +158,7 @@ public final class CorePlugin implements Plugin {
 
         // TODO: Modules disabling
 
-        plugin.setEnabled(false);
+        plugin.setPluginEnabled(false);
         unregisterPlugin(plugin);
     }
 
@@ -168,10 +174,7 @@ public final class CorePlugin implements Plugin {
     }
 
     public static void initialize(Platform platform, Plugin host) {
-        if (instance == null) {
-            instance = new CorePlugin(platform, host);
-            platform.initialize(instance);
-        }
+        if (instance == null) instance = new CorePlugin(platform, host);
     }
 
     public static void shutdown(Plugin caller) {

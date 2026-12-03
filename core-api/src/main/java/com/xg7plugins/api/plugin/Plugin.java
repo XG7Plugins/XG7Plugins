@@ -19,8 +19,8 @@ public interface Plugin {
     Object getHandle();
     PluginLogger getPluginLogger();
 
-    void setEnabled(boolean enabled);
-    boolean isEnabled();
+    void setPluginEnabled(boolean enabled);
+    boolean isPluginEnabled();
 
     default void onPluginPreload() {};
     default void onPluginLoad() {};
@@ -28,7 +28,7 @@ public interface Plugin {
     default void onPluginReload(ReloadCause cause) {};
     default void onPluginDisable() {};
 
-    default List<Listener> loadEvents() {
+    default List<Listener> loadEventListeners() {
         return Collections.emptyList();
     }
 

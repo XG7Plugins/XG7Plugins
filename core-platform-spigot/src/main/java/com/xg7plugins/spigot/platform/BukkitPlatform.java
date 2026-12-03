@@ -1,0 +1,105 @@
+package com.xg7plugins.spigot.platform;
+
+import com.xg7plugins.api.platform.Platform;
+import com.xg7plugins.api.platform.PlatformType;
+import com.xg7plugins.api.actor.CommandActor;
+import com.xg7plugins.api.actor.PlatformPlayer;
+import com.xg7plugins.api.plugin.CorePlugin;
+import com.xg7plugins.api.plugin.Plugin;
+import com.xg7plugins.api.text.TextProvider;
+import com.xg7plugins.api.text.processor.impl.ActorProcessor;
+import com.xg7plugins.api.text.processor.impl.ConditionProcessor;
+import com.xg7plugins.api.text.processor.impl.TimeProcessor;
+import com.xg7plugins.api.text.sender.impl.ActionBarSender;
+import com.xg7plugins.api.text.sender.impl.ChatSender;
+import com.xg7plugins.api.text.sender.impl.TitleSender;
+import com.xg7plugins.spigot.actor.BukkitCommandActor;
+import com.xg7plugins.spigot.actor.BukkitPlayerRegistry;
+import com.xg7plugins.spigot.event.BukkitEventBus;
+import com.xg7plugins.spigot.event.listener.BukkitConnectionListener;
+import com.xg7plugins.spigot.text.processor.PlaceholderAPIProcessor;
+import com.xg7plugins.spigot.text.serializer.AdventureTextSerializer;
+import com.xg7plugins.spigot.text.serializer.LegacyTextSerializer;
+import com.xg7plugins.spigot.utils.BukkitMetrics;
+import lombok.Getter;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+
+@Getter
+public class BukkitPlatform implements Platform {
+
+    @Getter
+    private CorePlugin core;
+
+    private CommandActor consoleActor;
+
+    private final BukkitEventBus eventBus = new BukkitEventBus();
+    private final BukkitPlatformAdapter platformAdapter = new BukkitPlatformAdapter();
+    private final BukkitPlayerRegistry playerRegistry = new BukkitPlayerRegistry(this);
+    private final TextProvider textProvider = new TextProvider(this);
+
+    @Override
+    public PlatformType getPlatformType() {
+        return PlatformType.PAPER_SPIGOT;
+    }
+
+    @Override
+    public void initialize(CorePlugin plugin) {
+        this.core = plugin;
+
+        try {
+            Class.forName("net.kyori.adventure.text.Component");
+            textProvider.setSerializer(new AdventureTextSerializer());
+        } catch (ClassNotFoundException e) {
+            plugin.getPluginLogger().warn("text", "Adventure API not found, falling back to legacy text serializer.");
+            textProvider.setSerializer(new LegacyTextSerializer());
+        }
+
+        textProvider.registerSender(new ChatSender());
+        textProvider.registerSender(new ActionBarSender());
+        textProvider.registerSender(new TitleSender());
+
+        textProvider.registerProcessor(new ActorProcessor());
+        textProvider.registerProcessor(new ConditionProcessor());
+        textProvider.registerProcessor(new TimeProcessor());
+
+        if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            textProvider.registerProcessor(new PlaceholderAPIProcessor());
+        }
+    }
+
+    @Override
+    public void enable() {
+        playerRegistry.loadOnlinePlayers(Bukkit.getOnlinePlayers());
+        eventBus.registerListener(core, new BukkitConnectionListener(playerRegistry));
+    }
+
+    @Override
+    public void onPluginLoad(Plugin plugin) {
+        plugin.getPluginLogger().info("load", "Loading metrics...");
+
+        BukkitMetrics.loadBukkitMetrics(plugin.getHandle(JavaPlugin.class), plugin.description().metricsId());
+    }
+
+    @Override
+    public CommandActor getConsoleActor() {
+        if (consoleActor != null) return consoleActor;
+        this.consoleActor = new BukkitCommandActor(Bukkit.getConsoleSender());
+        return consoleActor;
+    }
+
+    @Override
+    public PlatformPlayer getPlayer(Object player) {
+        if (!(player instanceof Player)) return null;
+        Player bukkitPlayer = (Player) player;
+        return playerRegistry.get(bukkitPlayer.getUniqueId());
+    }
+
+    @Override
+    public PlatformPlayer getPlayer(String name) {
+        Player bukkitPlayer = Bukkit.getPlayer(name);
+        if (bukkitPlayer == null) return null;
+        return playerRegistry.get(bukkitPlayer.getUniqueId());
+    }
+}
