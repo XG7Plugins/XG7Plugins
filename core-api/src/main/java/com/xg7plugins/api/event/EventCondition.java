@@ -12,7 +12,7 @@ public interface EventCondition {
         return true;
     }
 
-    default boolean canExecute(RegisteredHandler handler) {
+    default boolean canExecute(RegisteredHandler handler, Object event) {
         return true;
     }
 

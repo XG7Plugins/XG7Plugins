@@ -16,6 +16,7 @@ import com.xg7plugins.api.text.sender.impl.TitleSender;
 import com.xg7plugins.spigot.actor.BukkitCommandActor;
 import com.xg7plugins.spigot.actor.BukkitPlayerRegistry;
 import com.xg7plugins.spigot.event.BukkitEventBus;
+import com.xg7plugins.spigot.event.conditions.PermissionCondition;
 import com.xg7plugins.spigot.event.listener.BukkitConnectionListener;
 import com.xg7plugins.spigot.text.processor.PlaceholderAPIProcessor;
 import com.xg7plugins.spigot.text.serializer.AdventureTextSerializer;
@@ -48,6 +49,13 @@ public class BukkitPlatform implements Platform {
     public void initialize(CorePlugin plugin) {
         this.core = plugin;
 
+        plugin.getPluginLogger().info("load", "Initializing platform: " + getPlatformType().name());
+
+        plugin.getPluginLogger().info("load", "Loading event conditions...");
+        eventBus.registerEventCondition(new PermissionCondition());
+
+        plugin.getPluginLogger().info("load", "Loading text providers...");
+
         try {
             Class.forName("net.kyori.adventure.text.Component");
             textProvider.setSerializer(new AdventureTextSerializer());
@@ -71,7 +79,12 @@ public class BukkitPlatform implements Platform {
 
     @Override
     public void enable() {
+        core.getPluginLogger().info("load", "Enabling platform: " + getPlatformType().name());
+
+        core.getPluginLogger().info("load", "Registering online players...");
         playerRegistry.loadOnlinePlayers(Bukkit.getOnlinePlayers());
+
+        core.getPluginLogger().info("load", "Registering connection listener...");
         eventBus.registerListener(core, new BukkitConnectionListener(playerRegistry));
     }
 

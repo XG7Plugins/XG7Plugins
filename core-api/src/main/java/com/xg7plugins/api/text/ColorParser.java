@@ -231,7 +231,6 @@ public final class ColorParser {
         String normalized = normalizeAmpersand(message);
 
         return normalized
-                .replace("&", "§")
                 .replace("§0", "\u001B[30m")
                 .replace("§1", "\u001B[34m")
                 .replace("§2", "\u001B[32m")

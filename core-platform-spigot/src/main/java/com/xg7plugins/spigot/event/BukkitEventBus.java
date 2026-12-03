@@ -98,7 +98,7 @@ public class BukkitEventBus implements EventBus {
         if (!handler.getMethod().getParameterTypes()[0].isAssignableFrom(event.getClass())) return;
 
         for (EventCondition condition : eventConditions) {
-            if (!condition.canExecute(handler)) return;
+            if (!condition.canExecute(handler, event)) return;
         }
 
         try {

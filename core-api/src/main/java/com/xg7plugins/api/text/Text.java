@@ -254,6 +254,9 @@ public class Text {
     public static void send(Plugin plugin, CommandActor actor, String text) {
         new Text(text).send(plugin, actor);
     }
+    public static void send(Plugin plugin, Object player, String text) {
+        new Text(text).send(plugin, player);
+    }
 
 
 
