@@ -303,24 +303,22 @@ public class BukkitMetrics {
 
         public BukkitMetrics.JsonObjectBuilder.JsonObject getChartData() throws Exception {
             BukkitMetrics.JsonObjectBuilder valuesBuilder = new BukkitMetrics.JsonObjectBuilder();
-            Map<String, Map<String, Integer>> map = (Map)this.callable.call();
+            Map<String, Map<String, Integer>> map = this.callable.call();
             if (map != null && !map.isEmpty()) {
                 boolean reallyAllSkipped = true;
-                Iterator var4 = map.entrySet().iterator();
 
-                while(var4.hasNext()) {
-                    Entry<String, Map<String, Integer>> entryValues = (Entry)var4.next();
-                    BukkitMetrics.JsonObjectBuilder valueBuilder = new BukkitMetrics.JsonObjectBuilder();
+                for (Entry<String, Map<String, Integer>> stringMapEntry : map.entrySet()) {
+                    JsonObjectBuilder valueBuilder = new JsonObjectBuilder();
                     boolean allSkipped = true;
 
-                    for(Iterator var8 = ((Map)map.get(entryValues.getKey())).entrySet().iterator(); var8.hasNext(); allSkipped = false) {
-                        Entry<String, Integer> valueEntry = (Entry)var8.next();
-                        valueBuilder.appendField((String)valueEntry.getKey(), (Integer)valueEntry.getValue());
+                    for (Iterator var8 = ((Map) map.get(((Entry<String, Map<String, Integer>>) (Entry) stringMapEntry).getKey())).entrySet().iterator(); var8.hasNext(); allSkipped = false) {
+                        Entry<String, Integer> valueEntry = (Entry) var8.next();
+                        valueBuilder.appendField((String) valueEntry.getKey(), (Integer) valueEntry.getValue());
                     }
 
                     if (!allSkipped) {
                         reallyAllSkipped = false;
-                        valuesBuilder.appendField((String)entryValues.getKey(), valueBuilder.build());
+                        valuesBuilder.appendField(((Entry<String, Map<String, Integer>>) (Entry) stringMapEntry).getKey(), valueBuilder.build());
                     }
                 }
 

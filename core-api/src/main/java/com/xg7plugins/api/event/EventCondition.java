@@ -2,19 +2,17 @@ package com.xg7plugins.api.event;
 
 import com.xg7plugins.api.plugin.Plugin;
 
-import java.lang.reflect.Method;
-
 public interface EventCondition {
 
     default boolean shouldRegister(Plugin plugin, Listener listener) {
         return true;
     }
 
-    default boolean shouldRegisterMethod(Plugin plugin, Listener listener, Method method) {
+    default boolean shouldRegisterMethod(RegisteredHandler handler) {
         return true;
     }
 
-    default boolean canExecute(Plugin plugin, Listener listener, Method method, Object nativeEvent) {
+    default boolean canExecute(RegisteredHandler handler) {
         return true;
     }
 

@@ -1,6 +1,6 @@
 package com.xg7plugins.api.plugin;
 
-import com.xg7plugins.api.Platform;
+import com.xg7plugins.api.platform.Platform;
 import com.xg7plugins.api.event.Listener;
 import com.xg7plugins.api.utils.PluginLogger;
 
@@ -17,15 +17,16 @@ public interface Plugin {
     Platform getPlatform();
     File getDataFolder();
     Object getHandle();
-    PluginLogger getLogger();
+    PluginLogger getPluginLogger();
 
     void setEnabled(boolean enabled);
     boolean isEnabled();
 
-    void onPreload();
-    void onEnable();
-    void onReload(ReloadCause cause);
-    void onDisable();
+    default void onPluginPreload() {};
+    default void onPluginLoad() {};
+    default void onPluginEnable() {};
+    default void onPluginReload(ReloadCause cause) {};
+    default void onPluginDisable() {};
 
     default List<Listener> loadEvents() {
         return Collections.emptyList();

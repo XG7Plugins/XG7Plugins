@@ -1,6 +1,7 @@
 package com.xg7plugins.api.utils;
 
 import com.xg7plugins.api.plugin.Plugin;
+import com.xg7plugins.api.text.ColorParser;
 import lombok.RequiredArgsConstructor;
 
 import java.util.function.Predicate;
@@ -21,25 +22,25 @@ public class PluginLogger {
     }
 
     public void log(String message) {
-        logger.info("§8[§r" + plugin.getPrefix() + "§8]§r " + message);
+        logger.info(ColorParser.parseAnsi("§8[§r" + plugin.getPrefix() + "§8]§r " + message));
     }
 
     public void info(String channel, String message) {
         if (!channelFilter.test(channel)) return;
-        logger.info("§8[§r" + plugin.getPrefix() + " §bINFO§8/§7" + channel + "§8]§r " + message);
+        logger.info(ColorParser.parseAnsi("§8[§r" + plugin.getPrefix() + " §bINFO§8/§7" + channel + "§8]§r " + message));
     }
 
     public void warn(String channel, String message) {
         if (!channelFilter.test(channel)) return;
-        logger.warning("§8[§r" + plugin.getPrefix() + " §eWARNING§8/§7" + channel + "§8]§e " + message);
+        logger.warning(ColorParser.parseAnsi("§8[§r" + plugin.getPrefix() + " §eWARNING§8/§7" + channel + "§8]§e " + message));
     }
 
     public void severe(String message) {
-        logger.severe("§8[§r" + plugin.getPrefix() + " §cERROR§8]§c " + message);
+        logger.severe(ColorParser.parseAnsi("§8[§r" + plugin.getPrefix() + " §cERROR§8]§c " + message));
     }
 
     public void severe(String message, Throwable throwable) {
-        logger.log(Level.SEVERE, "§8[§r" + plugin.getPrefix() + " §cERROR§8]§c " + message, throwable);
+        logger.log(Level.SEVERE, ColorParser.parseAnsi("§8[§r" + plugin.getPrefix() + " §cERROR§8]§c " + message), throwable);
     }
 
 

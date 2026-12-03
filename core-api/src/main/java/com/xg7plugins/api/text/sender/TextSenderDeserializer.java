@@ -1,0 +1,42 @@
+package com.xg7plugins.api.text.sender;
+
+import com.xg7plugins.api.utils.Pair;
+import com.xg7plugins.api.utils.PluginLogger;
+import lombok.AllArgsConstructor;
+import lombok.Setter;
+
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+@AllArgsConstructor
+public class TextSenderDeserializer {
+
+    private static final Pattern SENDER_TAG_PATTERN = Pattern.compile("\\[([A-Za-z0-9]+)(?::(.*?))?] ");
+
+    //It's for logging warnings
+    @Setter
+    private static volatile PluginLogger logger;
+
+    public static Pair<SenderTag, String> extractSenderTag(String text) {
+        Matcher senderMatcher = SENDER_TAG_PATTERN.matcher(text);
+        if (!senderMatcher.find()) return Pair.of(SenderTag.DEFAULT_TAG, text);
+
+        try {
+
+            String raw = senderMatcher.group();
+            String name = senderMatcher.group(1).toUpperCase(Locale.ROOT);
+            String argsGroup = senderMatcher.group(2);
+            String[] args = argsGroup == null ? null : argsGroup.split(":");
+
+            SenderTag tag = new SenderTag(name, args, raw);
+
+            return Pair.of(tag, text.replaceFirst(SENDER_TAG_PATTERN.pattern(), "")) ;
+        } catch (Exception e) {
+            logger.warn("text", "Failed to parse sender tag in text: " + text + ". Error: " + e.getMessage());
+            return Pair.of(SenderTag.DEFAULT_TAG, text);
+        }
+    }
+
+
+}
