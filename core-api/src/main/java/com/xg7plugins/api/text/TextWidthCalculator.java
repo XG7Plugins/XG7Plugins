@@ -56,7 +56,7 @@ public class TextWidthCalculator {
 
     }
 
-    /**
+      /**
      * Gets the pixel width of a character, accounting for bold formatting.
      * Characters are grouped by their width in pixels.
      *

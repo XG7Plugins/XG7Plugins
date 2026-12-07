@@ -4,9 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.ToString;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
@@ -51,6 +49,16 @@ public class Pair<F, S> {
     public static <F, S> List<Pair<F, S>> getListFromEntrySet(Set<? extends Map.Entry<F, S>> entries) {
         return entries.stream().map(Pair::fromEntry).collect(Collectors.toList());
     }
+
+    public static <F, S> Map<F, S> toMap(Pair<F, S>... pairs) {
+        if (pairs == null || pairs.length == 0) return Collections.emptyMap();
+        Map<F, S> map = new LinkedHashMap<>();
+        for (Pair<F, S> pair : pairs) {
+            map.put(pair.getFirst(), pair.getSecond());
+        }
+        return Collections.unmodifiableMap(map);
+    }
+
     /**
      * Applies a consumer function to both elements of the pair
      *

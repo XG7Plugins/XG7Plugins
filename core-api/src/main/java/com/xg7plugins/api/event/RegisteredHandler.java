@@ -2,6 +2,7 @@ package com.xg7plugins.api.event;
 
 import com.xg7plugins.api.event.handlers.EventHandler;
 import com.xg7plugins.api.plugin.Plugin;
+import com.xg7plugins.api.utils.reflection.ReflectionMethod;
 import lombok.Getter;
 
 import java.lang.annotation.Annotation;
@@ -12,14 +13,14 @@ public class RegisteredHandler {
 
     private final Plugin plugin;
     private final Listener listener;
-    private final Method method;
+    private final ReflectionMethod method;
     private final Class<?> eventType;
     private final EventHandler handlerAnnotation;
 
-    public RegisteredHandler(Plugin plugin, Listener listener, Method method, Class<?> eventType) {
+    public RegisteredHandler(Plugin plugin, Listener listener, ReflectionMethod method, Class<?> eventType) {
 
-        if (!method.isAnnotationPresent(EventHandler.class)) {
-            throw new IllegalArgumentException("Method " + method.getName() + " is not annotated with @EventHandler");
+        if (!method.hasAnnotation(EventHandler.class)) {
+            throw new IllegalArgumentException("Method " + method.getMethod().getName() + " is not annotated with @EventHandler");
         }
 
         this.plugin = plugin;
@@ -34,10 +35,10 @@ public class RegisteredHandler {
     }
 
     public boolean hasAnnotation(Class<? extends Annotation> annotationClass) {
-        return method.isAnnotationPresent(annotationClass);
+        return method.hasAnnotation(annotationClass);
     }
 
-    public void invoke(Object event) throws Exception {
+    public void invoke(Object event) {
         method.invoke(listener, event);
     }
 

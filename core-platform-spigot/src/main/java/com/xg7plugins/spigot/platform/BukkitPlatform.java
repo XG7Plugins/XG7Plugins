@@ -8,6 +8,7 @@ import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
 import com.xg7plugins.api.text.TextProvider;
 import com.xg7plugins.api.text.processor.impl.ActorProcessor;
+import com.xg7plugins.api.text.processor.impl.CommandTextProcessor;
 import com.xg7plugins.api.text.processor.impl.ConditionProcessor;
 import com.xg7plugins.api.text.processor.impl.TimeProcessor;
 import com.xg7plugins.api.text.sender.impl.ActionBarSender;
@@ -71,6 +72,7 @@ public class BukkitPlatform implements Platform {
         textProvider.registerProcessor(new ActorProcessor());
         textProvider.registerProcessor(new ConditionProcessor());
         textProvider.registerProcessor(new TimeProcessor());
+        textProvider.registerProcessor(new CommandTextProcessor());
 
         if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
             textProvider.registerProcessor(new PlaceholderAPIProcessor());

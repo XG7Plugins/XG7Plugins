@@ -1,5 +1,7 @@
 package com.xg7plugins.spigot.event;
 
+import com.xg7plugins.api.utils.reflection.ReflectionClass;
+import com.xg7plugins.api.utils.reflection.ReflectionMethod;
 import org.jetbrains.annotations.NotNull;
 import com.xg7plugins.api.event.*;
 import com.xg7plugins.api.event.handlers.EventHandler;
@@ -48,11 +50,11 @@ public class BukkitEventBus implements EventBus {
         int registeredCount = 0;
         int skippedMethods = 0;
 
-        for (Method method : listener.getClass().getMethods()) {
-            if (!method.isAnnotationPresent(EventHandler.class)) continue;
+        for (ReflectionMethod method : ReflectionClass.of(listener.getClass()).getMethods()) {
+            if (!method.hasAnnotation(EventHandler.class)) continue;
             if (method.getParameterCount() < 1) continue;
 
-            RegisteredHandler handler = new RegisteredHandler(plugin, listener, method, method.getParameterTypes()[0]);
+            RegisteredHandler handler = new RegisteredHandler(plugin, listener, method, method.getParamsTypes().get(0));
 
             if (!eventConditions.stream().allMatch(cond -> cond.shouldRegisterMethod(handler))) {
                 skippedMethods++;
@@ -95,7 +97,7 @@ public class BukkitEventBus implements EventBus {
     public void invokeListenerMethod(RegisteredHandler handler, Object event) {
         Set<RegisteredHandler> active = registeredHandlers.get(handler.getPlugin());
         if (active == null || !active.contains(handler)) return;
-        if (!handler.getMethod().getParameterTypes()[0].isAssignableFrom(event.getClass())) return;
+        if (!handler.getMethod().getParamsTypes().get(0).isAssignableFrom(event.getClass())) return;
 
         for (EventCondition condition : eventConditions) {
             if (!condition.canExecute(handler, event)) return;
@@ -105,10 +107,10 @@ public class BukkitEventBus implements EventBus {
             handler.invoke(event);
         } catch (Exception e) {
             handler.getPlugin().getPluginLogger().severe(
-                    "Error executing §e" + handler.getListener().getClass().getSimpleName() + "#" + handler.getMethod().getName()
+                    "Error executing §e" + handler.getListener().getClass().getSimpleName() + "#" + handler.getMethod().getMethod().getName()
                             + " §7for event §b" + event.getClass().getSimpleName(), e
             );
-            throw new RuntimeException("Error invoking event method " + handler.getMethod().getName(), e);
+            throw new RuntimeException("Error invoking event method " + handler.getMethod().getMethod().getName(), e);
         }
     }
 
