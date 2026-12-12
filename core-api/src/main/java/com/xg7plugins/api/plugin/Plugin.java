@@ -1,5 +1,6 @@
 package com.xg7plugins.api.plugin;
 
+import com.xg7plugins.api.command.CommandManager;
 import com.xg7plugins.api.platform.Platform;
 import com.xg7plugins.api.event.Listener;
 import com.xg7plugins.api.utils.PluginLogger;
@@ -18,6 +19,8 @@ public interface Plugin {
     File getDataFolder();
     Object getHandle();
     PluginLogger getPluginLogger();
+
+    CommandManager getCommandManager();
 
     void setPluginEnabled(boolean enabled);
     boolean isPluginEnabled();
