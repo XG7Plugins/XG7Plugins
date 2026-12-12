@@ -1,7 +1,6 @@
 package com.xg7plugins.api.command.annotation.conditions;
 
-import com.xg7plugins.api.command.annotation.CommandCondition;
-import com.xg7plugins.api.command.conditions.ActorCondition;
+import com.xg7plugins.api.command.condition.impl.ActorCondition;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;

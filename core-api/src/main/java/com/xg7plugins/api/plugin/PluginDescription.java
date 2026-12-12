@@ -11,7 +11,7 @@ public interface PluginDescription {
     String description();
     int metricsId();
 
-    String mainCommand();
+    String mainCommandName();
     String[] commandPrefixes();
 
     String[] asciiArt();

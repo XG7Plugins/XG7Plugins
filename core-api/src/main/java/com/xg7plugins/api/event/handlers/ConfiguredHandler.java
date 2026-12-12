@@ -15,6 +15,5 @@ public @interface ConfiguredHandler {
     String configName() default "";
     String enabledPath() default "";
 
-
 }
 

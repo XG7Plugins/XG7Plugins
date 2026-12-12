@@ -1,29 +1,38 @@
 package com.xg7plugins.api.utils;
 
+import java.util.*;
 import java.util.function.Function;
 import java.util.function.Predicate;
+
+import lombok.Getter;
 
 /**
  * An enum that provides parsing functionality for converting strings into various data types.
  * Each enum constant represents a specific type conversion operation.
  */
+
+@Getter
 public enum Parser {
-    INTEGER(Integer::parseInt),
-    STRING(s -> s),
-    BOOLEAN(s -> s.trim().equalsIgnoreCase("true") || Parser.isExtraTrue(s)),
-    LONG(Long::parseLong),
-    DOUBLE(Double::parseDouble),
-    FLOAT(Float::parseFloat),
-    SHORT(Short::parseShort),
-    BYTE(Byte::parseByte),
-    UUID(java.util.UUID::fromString),
-    CHAR(s -> s.charAt(0));
+    INTEGER(Integer::parseInt, Integer.class, int.class),
+    STRING(s -> s, String.class),
+    BOOLEAN(s -> s.trim().equalsIgnoreCase("true") || Parser.isExtraTrue(s), Boolean.class, boolean.class),
+    LONG(Long::parseLong, Long.class, long.class),
+    DOUBLE(Double::parseDouble, Double.class, double.class),
+    FLOAT(Float::parseFloat, Float.class, float.class),
+    SHORT(Short::parseShort, Short.class, short.class),
+    BYTE(Byte::parseByte, Byte.class, byte.class),
+    UUID(java.util.UUID::fromString, java.util.UUID.class),
+    CHAR(s -> s.charAt(0), Character.class, char.class);
 
     private final Function<String, ?> converter;
+    private final Set<Class<?>> classes;
+
     private static volatile Predicate<String> extraTrue = s -> false;
 
-    Parser(Function<String, ?> converter) {
+    Parser(Function<String, ?> converter, Class<?>... classes) {
         this.converter = converter;
+        this.classes = new HashSet<>();
+        this.classes.addAll(Arrays.asList(classes));
     }
 
     /**

@@ -1,5 +1,7 @@
 package com.xg7plugins.api.platform;
 
+import com.xg7plugins.api.actor.OfflinePlatformPlayer;
+import com.xg7plugins.api.command.node.CommandNode;
 import com.xg7plugins.api.event.EventBus;
 import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.actor.PlatformPlayer;
@@ -7,6 +9,7 @@ import com.xg7plugins.api.actor.PlayerRegistry;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
 import com.xg7plugins.api.text.TextProvider;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
 import java.util.UUID;
@@ -17,6 +20,7 @@ public interface Platform {
     PlatformAdapter getPlatformAdapter();
 
     EventBus getEventBus();
+    void registerPlatformCommand(Plugin plugin, CommandNode root);
 
     TextProvider getTextProvider();
     PlayerRegistry<?> getPlayerRegistry();
@@ -32,11 +36,16 @@ public interface Platform {
     default PlatformPlayer getPlayer(UUID id) {
         return getPlayerRegistry().get(id);
     }
+    @NotNull
+    OfflinePlatformPlayer getOfflinePlatformPlayer(Object player);
+    @NotNull
+    OfflinePlatformPlayer getOfflinePlatformPlayer(String name);
+    @NotNull
+    OfflinePlatformPlayer getOfflinePlatformPlayer(UUID id);
 
     default void onPluginLoad(Plugin plugin) {}
     default void onPluginEnable(Plugin plugin) {}
     default void onPluginDisable(Plugin plugin) {}
-
 
     default Collection<PlatformPlayer> getOnlinePlayers() {
         return getPlayerRegistry().online();

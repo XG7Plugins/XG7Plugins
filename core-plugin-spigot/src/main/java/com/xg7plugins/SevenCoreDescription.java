@@ -27,7 +27,7 @@ public class SevenCoreDescription implements PluginDescription {
     }
 
     @Override
-    public String mainCommand() {
+    public String mainCommandName() {
         return "7core";
     }
 

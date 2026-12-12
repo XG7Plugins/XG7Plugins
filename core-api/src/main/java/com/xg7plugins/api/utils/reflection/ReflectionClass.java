@@ -33,7 +33,7 @@ import java.util.List;
 public class ReflectionClass {
 
     @Getter
-    private final Class<?> aClass;
+    private final Class<?> clazz;
 
     /**
      * Creates a new instance of the class using the currently set constructor.
@@ -220,6 +220,7 @@ public class ReflectionClass {
     public Class<?> getClassInside(String name) {
         return Class.forName(aClass.getName() + "$" + name);
     }
+
 
     public static boolean exists(String className) {
         try {

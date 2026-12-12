@@ -21,7 +21,7 @@ public final class SevenCore extends JavaPlugin implements Plugin {
 
     @Getter
     @Setter
-    private boolean pluginEnabled = true;
+    private volatile boolean pluginEnabled = true;
 
     private final BukkitPlatform platform = new BukkitPlatform();
     private final PluginLogger logger = new PluginLogger(this, Bukkit.getLogger());

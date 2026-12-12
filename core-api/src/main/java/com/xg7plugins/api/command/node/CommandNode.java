@@ -1,6 +1,7 @@
 package com.xg7plugins.api.command.node;
 
-import com.xg7plugins.api.command.CommandCondition;
+import com.xg7plugins.api.command.condition.CommandCondition;
+import com.xg7plugins.api.utils.reflection.ReflectionClass;
 import com.xg7plugins.api.utils.reflection.ReflectionMethod;
 import lombok.Getter;
 import lombok.Setter;
@@ -8,34 +9,36 @@ import lombok.Setter;
 import java.util.*;
 
 @Getter
-public class CommandNode {
+@Setter
+public class  CommandNode {
 
     private final String id;
-
-    @Setter
     private String description;
-    @Setter
     private String permission;
+    private List<String> aliases = new ArrayList<>();
 
     private CommandNode parent;
+    private final ReflectionClass holderClass;
 
     private final Map<String, CommandNode> children = new LinkedHashMap<>();
-
     private final List<CommandNode> primaryChildren = new ArrayList<>();
 
-    @Setter
     private ReflectionMethod method;
-    @Setter
-    private List<CommandArg> defaultArgs = new ArrayList<>();
-    private final String rawSyntax;
+    private List<CommandArg> args = new ArrayList<>();
+    private String rawSyntax;
 
     private final List<CommandCondition> conditions = new ArrayList<>();
 
-    public CommandNode(String id, String description, String permission, String rawSyntax) {
+    public CommandNode(ReflectionClass holderClass, String id, String description, String permission, String rawSyntax) {
         this.id = id.toLowerCase();
+        this.holderClass = holderClass;
         this.description = description;
         this.permission = permission;
         this.rawSyntax = rawSyntax;
+    }
+
+    public CommandNode(String id, String description, String permission, String rawSyntax) {
+        this(null, id, description, permission, rawSyntax);
     }
 
     public void addChild(CommandNode child) {
@@ -44,6 +47,16 @@ public class CommandNode {
         if (!this.primaryChildren.contains(child)) {
             this.primaryChildren.add(child);
         }
+    }
+
+    public void addAlias(String alias) {
+        this.aliases.add(alias);
+    }
+    public void addAliases(Collection<String> aliases) {
+        this.aliases.addAll(aliases);
+    }
+    public void addAliases(String... aliases) {
+        addAliases(Arrays.asList(aliases));
     }
 
     public void registerChildAlias(String alias, CommandNode child) {
@@ -62,9 +75,17 @@ public class CommandNode {
         return this.method != null;
     }
 
+    public boolean isRoot() {
+        return this.parent == null;
+    }
+
     public String getFullPath() {
         if (parent == null) return id;
         return parent.getFullPath() + "." + id;
+    }
+
+    public String getFullSyntax() {
+        return "/" + id + " " + rawSyntax;
     }
 
     @Override

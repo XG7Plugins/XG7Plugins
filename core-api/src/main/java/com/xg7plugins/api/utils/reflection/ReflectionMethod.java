@@ -24,13 +24,24 @@ public class ReflectionMethod {
 
     public ReflectionMethod(Object object, Method method) {
         method.setAccessible(true);
-        this.object = object;
         this.method = method;
+        this.object = object;
     }
 
     public ReflectionMethod(Method method) {
         this(null, method);
     }
+
+    public ReflectionObject getRObject() {
+        if (object == null) return null;
+        return object instanceof ReflectionObject ? (ReflectionObject) object : ReflectionObject.of(object);
+    }
+
+    public Object getObject() {
+        if (object == null) return null;
+        return object instanceof ReflectionObject ? ((ReflectionObject) object).getObject() : object;
+    }
+
 
     /**
      * Invokes the reflected method with the given arguments.
@@ -41,7 +52,7 @@ public class ReflectionMethod {
      */
     public <T> T invoke(Object... args) {
         try {
-            return (T) this.method.invoke(object, args);
+            return (T) this.method.invoke(getObject(), args);
         } catch (IllegalAccessException | InvocationTargetException e) {
             throw new RuntimeException(e);
         }
@@ -53,7 +64,7 @@ public class ReflectionMethod {
      * @return ReflectionObject wrapping the method's return value
      */
     public ReflectionObject invokeToRObject(Object... args) {
-        return new ReflectionObject(this.method.invoke(object, args));
+        return new ReflectionObject(this.method.invoke(getObject(), args));
     }
 
     @SneakyThrows

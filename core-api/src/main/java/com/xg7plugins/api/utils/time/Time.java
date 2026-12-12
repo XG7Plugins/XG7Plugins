@@ -69,7 +69,7 @@ public class Time {
     /**
      * Creates a Time instance from a time pattern string
      */
-    public static Time ofString(String timePattern) {
+    public static Time fromString(String timePattern) {
         return new Time(TimeParser.convertToMilliseconds(timePattern));
     }
 

@@ -104,8 +104,8 @@ public class CommandState {
      * @param type The expected type.
      * @return A CommandState indicating a type error.
      */
-    public static CommandState typeError(String type) {
-        return  error("illegal-type", Pair.of("type", type));
+    public static CommandState typeError(String input, String type) {
+        return error("type-error", Pair.of("input", input), Pair.of("type", type));
     }
 
     @Override

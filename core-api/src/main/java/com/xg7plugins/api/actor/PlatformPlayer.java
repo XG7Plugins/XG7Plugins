@@ -1,12 +1,12 @@
 package com.xg7plugins.api.actor;
 
+import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.text.Text;
 
 import java.util.UUID;
 
-public interface PlatformPlayer extends CommandActor {
+public interface PlatformPlayer extends CommandActor, OfflinePlatformPlayer {
 
-    UUID getUniqueId();
     String getLocale();
 
     @Override
@@ -15,4 +15,8 @@ public interface PlatformPlayer extends CommandActor {
     void sendActionBar(Text text);
     void sendTitle(Text title, Text subtitle, int fadeIn, int stay, int fadeOut);
 
+    @Override
+    default PlatformPlayer getPlayer() {
+        return this;
+    }
 }

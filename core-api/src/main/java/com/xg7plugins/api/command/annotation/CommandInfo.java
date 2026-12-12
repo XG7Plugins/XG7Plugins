@@ -13,12 +13,12 @@ import java.lang.annotation.Target;
 public @interface CommandInfo {
 
     String id();
-    String description();
-    String permission();
+    String description() default "";
+    String permission() default "";
+    String[] aliases() default {};
 
     boolean isAsync() default false;
 
     Class<SubCommand>[] subcommands() default {};
-
 
 }

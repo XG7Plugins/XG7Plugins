@@ -1,12 +1,12 @@
-package com.xg7plugins.api.command.annotation;
+package com.xg7plugins.api.command.annotation.arguments;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-@Target(ElementType.ANNOTATION_TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-public @interface CommandCondition {
-    Class<? extends com.xg7plugins.api.command.CommandCondition> value();
+@Target(ElementType.PARAMETER)
+public @interface SuggestFrom {
+    String value();
 }

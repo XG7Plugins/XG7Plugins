@@ -133,21 +133,7 @@ public class ReflectionObject {
      */
     @SneakyThrows
     public ReflectionMethod getMethod(String name, Class<?>... parameterTypes) {
-        return new ReflectionMethod(object, objectClass.getMethod(name, parameterTypes));
-    }
-
-    public List<ReflectionMethod> getMethods() {
-        List<ReflectionMethod> methods = new ArrayList<>();
-        Class<?> current = getObjectClass();
-
-        while (current != null && current != Object.class) {
-            for (Method method : current.getDeclaredMethods()) {
-                methods.add(new ReflectionMethod(method));
-            }
-            current = current.getSuperclass();
-        }
-
-        return methods;
+        return new ReflectionMethod(this, objectClass.getMethod(name, parameterTypes));
     }
 
 }
