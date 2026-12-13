@@ -2,43 +2,33 @@ package com.xg7plugins.api.command.node;
 
 import com.xg7plugins.api.command.condition.CommandCondition;
 import com.xg7plugins.api.utils.reflection.ReflectionClass;
-import com.xg7plugins.api.utils.reflection.ReflectionMethod;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.Data;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
-@Getter
-@Setter
-public class  CommandNode {
+@Data
+public class CommandNode {
 
     private final String id;
     private String description;
     private String permission;
-    private List<String> aliases = new ArrayList<>();
+    private Set<String> aliases = new HashSet<>();
 
     private CommandNode parent;
     private final ReflectionClass holderClass;
 
     private final Map<String, CommandNode> children = new LinkedHashMap<>();
     private final List<CommandNode> primaryChildren = new ArrayList<>();
-
-    private ReflectionMethod method;
-    private List<CommandArg> args = new ArrayList<>();
-    private String rawSyntax;
+    private final List<CommandMethod> commandMethods = new ArrayList<>();
 
     private final List<CommandCondition> conditions = new ArrayList<>();
 
-    public CommandNode(ReflectionClass holderClass, String id, String description, String permission, String rawSyntax) {
+    public CommandNode(String id, String description, String permission, ReflectionClass holderClass) {
         this.id = id.toLowerCase();
-        this.holderClass = holderClass;
         this.description = description;
         this.permission = permission;
-        this.rawSyntax = rawSyntax;
-    }
-
-    public CommandNode(String id, String description, String permission, String rawSyntax) {
-        this(null, id, description, permission, rawSyntax);
+        this.holderClass = holderClass;
     }
 
     public void addChild(CommandNode child) {
@@ -47,6 +37,24 @@ public class  CommandNode {
         if (!this.primaryChildren.contains(child)) {
             this.primaryChildren.add(child);
         }
+        for (String alias : child.getAliases()) {
+            this.children.put(alias.toLowerCase(), child);
+        }
+    }
+
+    public void attachRoot(CommandNode rootCmd) {
+        this.children.put(rootCmd.getId(), rootCmd);
+        if (!this.primaryChildren.contains(rootCmd)) {
+            this.primaryChildren.add(rootCmd);
+        }
+        for (String alias : rootCmd.getAliases()) {
+            this.children.put(alias.toLowerCase(), rootCmd);
+        }
+    }
+
+    public void addMethod(CommandMethod commandMethod) {
+        this.commandMethods.add(commandMethod);
+        this.commandMethods.sort(Comparator.comparingInt(CommandMethod::getSpecificityScore).reversed());
     }
 
     public void addAlias(String alias) {
@@ -71,31 +79,47 @@ public class  CommandNode {
         this.conditions.add(condition);
     }
 
-    public boolean hasExecutor() {
-        return this.method != null;
-    }
-
     public boolean isRoot() {
         return this.parent == null;
     }
 
-    public String getFullPath() {
-        if (parent == null) return id;
-        return parent.getFullPath() + "." + id;
+    public boolean hasExecutor() {
+        return !this.commandMethods.isEmpty();
     }
 
+    public String getCommandPath() {
+        if (parent == null) return id;
+        return parent.getCommandPath() + "." + id;
+    }
     public String getFullSyntax() {
-        return "/" + id + " " + rawSyntax;
+        String base = "/" + getCommandPath().replace(".", " ");
+
+        if (!hasExecutor()) {
+            if (primaryChildren.isEmpty()) return base;
+            String subs = primaryChildren.stream()
+                    .map(CommandNode::getId)
+                    .collect(Collectors.joining("|", "<", ">"));
+            return base + " " + subs;
+        }
+
+        if (commandMethods.size() == 1) {
+            String syntax = commandMethods.get(0).getRawSyntax();
+            return syntax.isEmpty() ? base : base + " " + syntax;
+        }
+
+        return commandMethods.stream()
+                .map(m -> m.getRawSyntax().isEmpty() ? base : base + " " + m.getRawSyntax())
+                .collect(Collectors.joining(" | "));
     }
 
     @Override
     public String toString() {
         return "CommandNode{" +
                 "id='" + id + '\'' +
-                ", path='" + getFullPath() + '\'' +
+                ", path='" + getCommandPath() + '\'' +
                 ", parent=" + (parent == null ? "none" : parent.getId()) +
                 ", children=" + children.keySet() +
-                ", method=" + (method == null ? "none" : method.getMethod().getDeclaringClass().getSimpleName() + "#" + method.getMethod().getName() + "()") +
+                ", methods=" + commandMethods +
                 '}';
     }
 }

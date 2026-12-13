@@ -17,11 +17,6 @@ public class BukkitPlatformPlayer implements PlatformPlayer {
     private Player handle;
 
     @Override
-    public UUID getUniqueId() {
-        return handle.getUniqueId();
-    }
-
-    @Override
     public String getLocale() {
         //TODO: Version adapter
         return handle.getLocale();
@@ -30,6 +25,21 @@ public class BukkitPlatformPlayer implements PlatformPlayer {
     @Override
     public String getName() {
         return handle.getName();
+    }
+
+    @Override
+    public UUID getUniqueId() {
+        return handle.getUniqueId();
+    }
+
+    @Override
+    public boolean isOnline() {
+        return handle.isOnline();
+    }
+
+    @Override
+    public <T> T getHandle() {
+        return (T) handle;
     }
 
     @Override
@@ -53,5 +63,11 @@ public class BukkitPlatformPlayer implements PlatformPlayer {
     public void sendTitle(Text title, Text subtitle, int fadeIn, int stay, int fadeOut) {
         //TODO: Version adapter
         handle.sendTitle(title.getText(), subtitle.getText(), fadeIn, stay, fadeOut);
+    }
+
+    @Override
+    public boolean isBedrockPlayer() {
+        //TODO: BEDROCK PLAYER VERIFICATION
+        return false;
     }
 }

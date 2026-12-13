@@ -19,4 +19,6 @@ public interface PlatformPlayer extends CommandActor, OfflinePlatformPlayer {
     default PlatformPlayer getPlayer() {
         return this;
     }
+
+    boolean isBedrockPlayer();
 }

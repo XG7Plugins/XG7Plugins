@@ -1,5 +1,7 @@
 package com.xg7plugins.spigot.platform;
 
+import com.xg7plugins.api.actor.OfflinePlatformPlayer;
+import com.xg7plugins.api.command.node.CommandNode;
 import com.xg7plugins.api.platform.Platform;
 import com.xg7plugins.api.platform.PlatformType;
 import com.xg7plugins.api.actor.CommandActor;
@@ -15,6 +17,7 @@ import com.xg7plugins.api.text.sender.impl.ActionBarSender;
 import com.xg7plugins.api.text.sender.impl.ChatSender;
 import com.xg7plugins.api.text.sender.impl.TitleSender;
 import com.xg7plugins.spigot.actor.BukkitCommandActor;
+import com.xg7plugins.spigot.actor.BukkitOfflinePlatformPlayer;
 import com.xg7plugins.spigot.actor.BukkitPlayerRegistry;
 import com.xg7plugins.spigot.event.BukkitEventBus;
 import com.xg7plugins.spigot.event.conditions.PermissionCondition;
@@ -25,8 +28,12 @@ import com.xg7plugins.spigot.text.serializer.LegacyTextSerializer;
 import com.xg7plugins.spigot.utils.BukkitMetrics;
 import lombok.Getter;
 import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.UUID;
 
 @Getter
 public class BukkitPlatform implements Platform {
@@ -44,6 +51,11 @@ public class BukkitPlatform implements Platform {
     @Override
     public PlatformType getPlatformType() {
         return PlatformType.PAPER_SPIGOT;
+    }
+
+    @Override
+    public void registerPlatformCommand(Plugin plugin, CommandNode root) {
+
     }
 
     @Override
@@ -87,7 +99,7 @@ public class BukkitPlatform implements Platform {
         playerRegistry.loadOnlinePlayers(Bukkit.getOnlinePlayers());
 
         core.getPluginLogger().info("load", "Registering connection listener...");
-        eventBus.registerListener(core, new BukkitConnectionListener(playerRegistry));
+        eventBus.registerListener(core.getHost(), new BukkitConnectionListener(playerRegistry));
     }
 
     @Override
@@ -116,5 +128,24 @@ public class BukkitPlatform implements Platform {
         Player bukkitPlayer = Bukkit.getPlayer(name);
         if (bukkitPlayer == null) return null;
         return playerRegistry.get(bukkitPlayer.getUniqueId());
+    }
+
+    @Override
+    public OfflinePlatformPlayer getOfflinePlatformPlayer(Object player) {
+        if (!(player instanceof OfflinePlayer)) return null;
+        OfflinePlayer offlinePlayer = (OfflinePlayer) player;
+        return offlinePlayer.isOnline() ? getPlayer(offlinePlayer.getUniqueId()) : new BukkitOfflinePlatformPlayer(offlinePlayer);
+    }
+
+    @Override
+    public @NotNull OfflinePlatformPlayer getOfflinePlatformPlayer(String name) {
+        OfflinePlayer offlinePlayer = Bukkit.getOfflinePlayer(name);
+        return offlinePlayer.isOnline() ? getPlayer(offlinePlayer.getUniqueId()) : new BukkitOfflinePlatformPlayer(offlinePlayer);
+    }
+
+    @Override
+    public @NotNull OfflinePlatformPlayer getOfflinePlatformPlayer(UUID id) {
+        OfflinePlayer offlinePlayer = Bukkit.getOfflinePlayer(id);
+        return offlinePlayer.isOnline() ? getPlayer(offlinePlayer.getUniqueId()) : new BukkitOfflinePlatformPlayer(offlinePlayer);
     }
 }

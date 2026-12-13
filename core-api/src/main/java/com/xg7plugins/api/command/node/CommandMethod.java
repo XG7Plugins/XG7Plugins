@@ -1,0 +1,46 @@
+package com.xg7plugins.api.command.node;
+
+import com.xg7plugins.api.command.condition.CommandCondition;
+import com.xg7plugins.api.utils.reflection.ReflectionClass;
+import com.xg7plugins.api.utils.reflection.ReflectionMethod;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Data
+@AllArgsConstructor
+public class CommandMethod {
+
+    private final ReflectionClass holderClass;
+    private ReflectionMethod method;
+
+    private final List<CommandCondition> conditions = new ArrayList<>();
+    private final List<CommandArg> args = new ArrayList<>();
+    private String rawSyntax;
+
+    public void addCondition(CommandCondition condition) {
+        this.conditions.add(condition);
+    }
+
+    public long getRequiredArgsCount() {
+        return args.stream().filter(CommandArg::isRequired).count();
+    }
+
+    //For executing organization
+    public int getSpecificityScore() {
+        int score = 0;
+        for (CommandArg arg : args) {
+            if (arg.isGreedy()) {
+                score += 1;
+            } else if (arg.isRequired()) {
+                score += 100;
+            } else {
+                score += 10;
+            }
+        }
+        return score;
+    }
+
+}

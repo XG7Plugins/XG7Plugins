@@ -36,7 +36,7 @@ public interface Platform {
     default PlatformPlayer getPlayer(UUID id) {
         return getPlayerRegistry().get(id);
     }
-    @NotNull
+
     OfflinePlatformPlayer getOfflinePlatformPlayer(Object player);
     @NotNull
     OfflinePlatformPlayer getOfflinePlatformPlayer(String name);

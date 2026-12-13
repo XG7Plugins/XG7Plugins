@@ -100,6 +100,10 @@ public class ReflectionMethod {
         return method.getAnnotation(annotationClass);
     }
 
+    public Annotation[] getAnnotations() {
+        return method.getAnnotations();
+    }
+
     public List<Class<?>> getParamsTypes() {
         return Arrays.asList(method.getParameterTypes());
     }

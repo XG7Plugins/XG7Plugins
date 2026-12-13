@@ -47,6 +47,11 @@ public interface Plugin {
         return Collections.emptySet();
     }
 
+    default boolean isCore() {
+        if (!CorePlugin.isInitialized()) return false;
+        return CorePlugin.get().isHost(this);
+    }
+
     //TODO: The rest implementations
 
 }

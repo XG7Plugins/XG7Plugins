@@ -9,6 +9,6 @@ import java.lang.annotation.Target;
 
 @Target({ElementType.TYPE, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)
-@CommandCondition(ActorCondition.class)
+@CommandConditionLink(ActorCondition.class)
 public @interface OnlyConsole {
 }

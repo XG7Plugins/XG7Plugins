@@ -56,7 +56,7 @@ public class ReflectionClass {
      */
     public Class<?> getArrayClass() {
         try {
-            return Class.forName("[L" + aClass.getName() + ";");
+            return Class.forName("[L" + clazz.getName() + ";");
         } catch (ClassNotFoundException e) {
             throw new RuntimeException(e);
         }
@@ -70,7 +70,7 @@ public class ReflectionClass {
      */
     public ReflectionClass getConstructor(Class<?>... parameterTypes) {
         try {
-            Constructor<?> constructor = aClass.getDeclaredConstructor(parameterTypes);
+            Constructor<?> constructor = clazz.getDeclaredConstructor(parameterTypes);
             constructor.setAccessible(true);
         } catch (NoSuchMethodException e) {
             throw new RuntimeException(e);
@@ -87,7 +87,7 @@ public class ReflectionClass {
      */
     public <T> T getStaticField(String name) {
         try {
-            Field field = aClass.getDeclaredField(name);
+            Field field = clazz.getDeclaredField(name);
             field.setAccessible(true);
             return (T) field.get(null);
         } catch (Exception e) {
@@ -103,7 +103,7 @@ public class ReflectionClass {
      * @return The enum constant
      */
     public <T extends Enum<T>> T getEnumField(String name) {
-        return Enum.valueOf((Class<T>) aClass, name);
+        return Enum.valueOf((Class<T>) clazz, name);
     }
 
     /**
@@ -141,12 +141,12 @@ public class ReflectionClass {
      */
     @SneakyThrows
     public ReflectionMethod getMethod(String name, Class<?>... parameterTypes) {
-        return new ReflectionMethod(aClass.getMethod(name, parameterTypes));
+        return new ReflectionMethod(clazz.getMethod(name, parameterTypes));
     }
 
     public List<ReflectionMethod> getMethods() {
         List<ReflectionMethod> methods = new ArrayList<>();
-        Class<?> current = aClass;
+        Class<?> current = clazz;
 
         while (current != null && current != Object.class) {
             for (Method method : current.getDeclaredMethods()) {
@@ -165,7 +165,7 @@ public class ReflectionClass {
      * @return The cast object
      */
     public Object cast(Object o) {
-        return aClass.cast(o);
+        return clazz.cast(o);
     }
 
     /**
@@ -175,7 +175,7 @@ public class ReflectionClass {
      * @return A ReflectionObject wrapping the cast object
      */
     public ReflectionObject castToRObject(Object o) {
-        return new ReflectionObject(aClass.cast(o));
+        return new ReflectionObject(clazz.cast(o));
     }
 
     /**
@@ -185,7 +185,7 @@ public class ReflectionClass {
      * @return true if the object is an instance of this class, false otherwise
      */
     public boolean isInstance(Object object) {
-        return aClass.isInstance(object);
+        return clazz.isInstance(object);
     }
 
     /**
@@ -195,7 +195,7 @@ public class ReflectionClass {
      * @return true if the class has the annotation, false otherwise
      */
     public boolean hasAnnotation(Class<? extends Annotation> annotationClass) {
-        return aClass.isAnnotationPresent(annotationClass);
+        return clazz.isAnnotationPresent(annotationClass);
     }
 
     /**
@@ -207,7 +207,11 @@ public class ReflectionClass {
      */
     @SneakyThrows
     public <T extends Annotation> T getAnnotation(Class<T> annotationClass) {
-        return aClass.getAnnotation(annotationClass);
+        return clazz.getAnnotation(annotationClass);
+    }
+
+    public Annotation[] getAnnotations() {
+        return clazz.getAnnotations();
     }
 
     /**
@@ -218,7 +222,7 @@ public class ReflectionClass {
      */
     @SneakyThrows
     public Class<?> getClassInside(String name) {
-        return Class.forName(aClass.getName() + "$" + name);
+        return Class.forName(clazz.getName() + "$" + name);
     }
 
 

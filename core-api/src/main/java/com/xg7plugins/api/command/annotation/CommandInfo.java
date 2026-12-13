@@ -17,8 +17,6 @@ public @interface CommandInfo {
     String permission() default "";
     String[] aliases() default {};
 
-    boolean isAsync() default false;
-
     Class<SubCommand>[] subcommands() default {};
 
 }

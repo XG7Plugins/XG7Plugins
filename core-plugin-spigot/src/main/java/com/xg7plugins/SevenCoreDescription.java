@@ -32,7 +32,7 @@ public class SevenCoreDescription implements PluginDescription {
     }
 
     @Override
-    public String[] commandPrefixes() {
+    public String[] mainCommandAliases() {
         return new String[]{"core"};
     }
 

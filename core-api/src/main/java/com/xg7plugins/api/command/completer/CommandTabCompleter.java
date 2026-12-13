@@ -5,6 +5,7 @@ import com.xg7plugins.api.command.CommandManager;
 import com.xg7plugins.api.command.argument.ArgumentResolver;
 import com.xg7plugins.api.command.node.CommandArg;
 import com.xg7plugins.api.command.node.CommandNode;
+import com.xg7plugins.api.command.node.CommandMethod;
 import lombok.RequiredArgsConstructor;
 
 import java.util.*;
@@ -16,33 +17,30 @@ public class CommandTabCompleter {
 
     private final CommandManager commandManager;
 
-
     public List<String> completeRootCommands(CommandActor actor, String currentInput) {
-
         if (currentInput == null) return Collections.emptyList();
 
-        final Comparator<String> SORTING_METHOD = Comparator
-                .<String, Boolean>comparing(name -> !name.toLowerCase().startsWith(currentInput.toLowerCase()))
-                .thenComparing(String.CASE_INSENSITIVE_ORDER);
+        String lowerInput = currentInput.toLowerCase();
 
         List<String> rootCandidates = commandManager.getRootCommands().values().stream()
                 .distinct()
-                .filter(node -> !commandManager.getCommandExecutor().getPreProcessState(actor, node).isError())
+                .filter(node -> !commandManager.getCommandExecutor().getPreProcessState(actor, node, null).isError())
                 .flatMap(node -> {
                     List<String> names = new ArrayList<>();
                     names.add(node.getId());
                     names.addAll(node.getAliases());
                     return names.stream();
                 })
-                .sorted(SORTING_METHOD)
                 .collect(Collectors.toList());
 
         rootCandidates = applyProcessors(actor, null, null, rootCandidates);
 
         return rootCandidates.stream()
-                .filter(name -> name != null && name.toLowerCase().startsWith(currentInput.toLowerCase()))
+                .filter(name -> name != null && name.toLowerCase().startsWith(lowerInput))
                 .distinct()
-                .sorted(SORTING_METHOD)
+                .sorted(Comparator
+                        .<String, Boolean>comparing(name -> !name.toLowerCase().startsWith(lowerInput))
+                        .thenComparing(String.CASE_INSENSITIVE_ORDER))
                 .collect(Collectors.toList());
     }
 
@@ -70,7 +68,7 @@ public class CommandTabCompleter {
         if (argIndex == args.length - 1) {
             List<String> subSuggestions = new ArrayList<>();
             for (CommandNode child : current.getPrimaryChildren()) {
-                if (!commandManager.getCommandExecutor().getPreProcessState(actor, child).isError()) {
+                if (!commandManager.getCommandExecutor().getPreProcessState(actor, child, null).isError()) {
                     subSuggestions.add(child.getId());
                 }
             }
@@ -79,18 +77,30 @@ public class CommandTabCompleter {
             candidates.addAll(subSuggestions);
         }
 
-        List<CommandArg> methodArgs = current.getArgs();
-        if (!methodArgs.isEmpty() && !commandManager.getCommandExecutor().getPreProcessState(actor, current).isError()) {
+        if (current.hasExecutor() && !commandManager.getCommandExecutor().getPreProcessState(actor, current, null).isError()) {
             int argPos = (args.length - 1) - argIndex;
-            CommandArg targetArg = null;
 
-            if (argPos < methodArgs.size()) targetArg = methodArgs.get(argPos);
-            else if (methodArgs.get(methodArgs.size() - 1).isGreedy()) targetArg = methodArgs.get(methodArgs.size() - 1);
+            for (CommandMethod exec : current.getCommandMethods()) {
 
-            if (targetArg != null) {
-                List<String> argSuggestions = new ArrayList<>(resolveRawSuggestions(actor, targetArg, rawCurrentInput));
-                argSuggestions = applyProcessors(actor, current, targetArg, argSuggestions);
-                candidates.addAll(argSuggestions);
+                if (commandManager.getCommandExecutor().getPreProcessState(actor, current, exec).isError()) continue;
+
+
+                List<CommandArg> methodArgs = exec.getArgs();
+                if (methodArgs.isEmpty()) continue;
+
+                if (!matchesPreviousArgs(actor, methodArgs, args, argIndex, argPos)) {
+                    continue;
+                }
+
+                CommandArg targetArg = null;
+                if (argPos < methodArgs.size()) targetArg = methodArgs.get(argPos);
+                else if (methodArgs.get(methodArgs.size() - 1).isGreedy()) targetArg = methodArgs.get(methodArgs.size() - 1);
+
+                if (targetArg != null) {
+                    List<String> argSuggestions = new ArrayList<>(resolveRawSuggestions(actor, targetArg, rawCurrentInput));
+                    argSuggestions = applyProcessors(actor, current, targetArg, argSuggestions);
+                    candidates.addAll(argSuggestions);
+                }
             }
         }
 
@@ -98,6 +108,26 @@ public class CommandTabCompleter {
                 .filter(s -> s != null && s.toLowerCase().startsWith(rawCurrentInput.toLowerCase()))
                 .distinct()
                 .collect(Collectors.toList());
+    }
+
+    private boolean matchesPreviousArgs(CommandActor actor, List<CommandArg> methodArgs,
+                                        String[] args, int argIndex, int argPos) {
+        for (int i = 0; i < argPos; i++) {
+            if (i >= methodArgs.size()) return methodArgs.get(methodArgs.size() - 1).isGreedy();
+
+            CommandArg prevArg = methodArgs.get(i);
+            if (prevArg.isGreedy()) return true;
+
+            ArgumentResolver<?> resolver = commandManager.getArgumentResolver(prevArg.getType());
+            if (resolver != null) {
+                try {
+                    resolver.resolve(actor, args[argIndex + i]);
+                } catch (Exception e) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private List<String> applyProcessors(CommandActor actor, CommandNode node, CommandArg arg, List<String> suggestions) {
@@ -109,9 +139,7 @@ public class CommandTabCompleter {
     }
 
     private Collection<String> resolveRawSuggestions(CommandActor actor, CommandArg arg, String currentInput) {
-
         if (arg.getSuggestions() != null && !arg.getSuggestions().isEmpty()) return arg.getSuggestions();
-
 
         if (arg.getSuggestionProviderID() != null && !arg.getSuggestionProviderID().isEmpty()) {
             Function<CommandActor, Collection<String>> provider = commandManager.getSuggestionProviders().get(arg.getSuggestionProviderID().toLowerCase());
@@ -121,7 +149,7 @@ public class CommandTabCompleter {
             }
         }
 
-        ArgumentResolver<?> resolver = commandManager.getArgumentResolvers().get(arg.getType());
+        ArgumentResolver<?> resolver = commandManager.getArgumentResolver(arg.getType());
         if (resolver != null) {
             return resolver.tabComplete(actor, currentInput);
         }

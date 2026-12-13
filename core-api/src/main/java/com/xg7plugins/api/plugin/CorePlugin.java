@@ -14,7 +14,7 @@ import lombok.Getter;
 
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 @Getter
-public final class CorePlugin implements Plugin {
+public final class CorePlugin {
 
     @Getter
     private static CorePlugin instance;
@@ -24,49 +24,8 @@ public final class CorePlugin implements Plugin {
     private final Platform platform;
     private final Plugin host;
 
-    @Override
-    public String name() {
-        return host.name();
-    }
-
-    @Override
-    public PluginDescription description() {
-        return host.description();
-    }
-
-    @Override
-    public File getDataFolder() {
-        return host.getDataFolder();
-    }
-
-    @Override
-    public Object getHandle() {
-        return host.getHandle();
-    }
-
-    @Override
     public PluginLogger getPluginLogger() {
         return host.getPluginLogger();
-    }
-
-    @Override
-    public void setPluginEnabled(boolean enabled) {
-        host.setPluginEnabled(enabled);
-    }
-
-    @Override
-    public boolean isPluginEnabled() {
-        return host.isPluginEnabled();
-    }
-
-    @Override
-    public String getPrefix() {
-        return host.getPrefix();
-    }
-
-    @Override
-    public <T> T getHandle(Class<T> type) {
-        return (T) host.getHandle();
     }
 
     public void registerPlugin(Plugin plugin) {
@@ -142,8 +101,13 @@ public final class CorePlugin implements Plugin {
         PluginLogger logger = plugin.getPluginLogger();
 
         logger.log("Reloading plugin " + plugin.getPrefix() + " (Cause: " + cause.getName() + ")...");
-        plugin.onPluginReload(cause);
-        logger.log("Plugin " + plugin.getPrefix() + " reloaded in " + (System.currentTimeMillis() - msReloading) + "ms.");
+        try {
+            plugin.onPluginReload(cause);
+            logger.log("Plugin " + plugin.getPrefix() + " reloaded in " + (System.currentTimeMillis() - msReloading) + "ms.");
+
+        } catch (Throwable e) {
+            logger.severe("An error occurred while reloading plugin: " + plugin.name(), e);
+        }
     }
 
     public void disablePlugin(Plugin plugin) {

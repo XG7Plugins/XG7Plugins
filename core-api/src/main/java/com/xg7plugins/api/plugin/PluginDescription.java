@@ -2,6 +2,7 @@ package com.xg7plugins.api.plugin;
 
 import lombok.Value;
 
+import java.util.List;
 import java.util.Set;
 
 public interface PluginDescription {
@@ -12,7 +13,7 @@ public interface PluginDescription {
     int metricsId();
 
     String mainCommandName();
-    String[] commandPrefixes();
+    List<String> mainCommandAliases();
 
     String[] asciiArt();
 

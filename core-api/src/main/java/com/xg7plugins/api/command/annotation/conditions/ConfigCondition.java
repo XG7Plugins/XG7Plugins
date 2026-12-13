@@ -1,5 +1,6 @@
 package com.xg7plugins.api.command.annotation.conditions;
 
+// @CommandConditionLink
 public @interface ConfigCondition {
 
     boolean runOnlyOnEnabledWorlds() default false;

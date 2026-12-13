@@ -2,23 +2,31 @@ package com.xg7plugins.api.command.node;
 
 import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.command.*;
+import com.xg7plugins.api.command.annotation.*;
 import com.xg7plugins.api.command.annotation.arguments.Guloso;
 import com.xg7plugins.api.command.annotation.arguments.SuggestFrom;
 import com.xg7plugins.api.command.annotation.arguments.Suggestions;
+import com.xg7plugins.api.command.annotation.conditions.CommandConditionLink;
+import com.xg7plugins.api.command.annotation.hooks.CommandRegistrationHookLink;
 import com.xg7plugins.api.command.condition.CommandCondition;
-import com.xg7plugins.api.command.annotation.*;
 import com.xg7plugins.api.plugin.Plugin;
 import com.xg7plugins.api.utils.reflection.ReflectionClass;
 import com.xg7plugins.api.utils.reflection.ReflectionMethod;
 import com.xg7plugins.api.utils.reflection.ReflectionObject;
 
+import java.lang.annotation.Annotation;
 import java.lang.reflect.Parameter;
 import java.util.*;
-import java.util.stream.Collectors;
 
 public class CommandTreeBuilder {
 
-    public CommandNode build(Plugin plugin, Command command, List<CommandCondition> conditions, List<CommandNodeProcessor> processors) {
+    public CommandNode build(Plugin plugin, Command command,
+                             Map<Class<? extends CommandCondition>, CommandCondition> conditionMap,
+                             List<CommandCondition> globalConditions,
+                             Map<Class<? extends CommandRegistrationHook>, CommandRegistrationHook> hooks) {
+
+        if (!command.shouldRegister()) return null;
+
         ReflectionClass rClass = ReflectionClass.of(command.getClass());
         ReflectionObject rObject = ReflectionObject.of(command);
 
@@ -27,24 +35,43 @@ public class CommandTreeBuilder {
             throw new IllegalArgumentException("Command class " + command.getClass().getName() + " must be annotated with @CommandInfo");
         }
 
-        CommandNode root = new CommandNode(rClass, info.id(), info.description(), info.permission(), "");
+        CommandNode root = new CommandNode(info.id(), info.description(), info.permission(), rClass);
         root.addAliases(info.aliases());
+        root.getConditions().addAll(extractConditions(rClass.getAnnotations(), conditionMap));
 
-        if (!shouldRegister(plugin, root, conditions)) {
+        if (!shouldRegister(plugin, root, globalConditions)) {
             return null;
         }
 
-        populateNode(plugin, root, rClass, rObject, conditions, processors);
-
-        for (CommandNodeProcessor processor : processors) {
-            processor.process(plugin, root);
-        }
+        populateNode(plugin, root, rClass, rObject, conditionMap, globalConditions, hooks);
 
         return root;
     }
 
-    private void populateNode(Plugin plugin, CommandNode node, ReflectionClass rClass, ReflectionObject command,
-                              List<CommandCondition> conditions, List<CommandNodeProcessor> processors) {
+    public CommandNode buildDynamic(Plugin plugin, Command commandInstance,
+                                    String id, String description, String permission, List<String> aliases,
+                                    Map<Class<? extends CommandCondition>, CommandCondition> conditionMap,
+                                    List<CommandCondition> globalConditions,
+                                    Map<Class<? extends CommandRegistrationHook>, CommandRegistrationHook> hooks) {
+        ReflectionClass rClass = ReflectionClass.of(commandInstance.getClass());
+        ReflectionObject rObject = ReflectionObject.of(commandInstance);
+
+        CommandNode root = new CommandNode(id, description, permission, rClass);
+        root.addAliases(aliases);
+        root.getConditions().addAll(extractConditions(rClass.getAnnotations(), conditionMap));
+
+        populateNode(plugin, root, rClass, rObject, conditionMap, globalConditions, hooks);
+
+        return root;
+    }
+
+    private void populateNode(Plugin plugin, CommandNode node, ReflectionClass rClass, ReflectionObject instance,
+                              Map<Class<? extends CommandCondition>, CommandCondition> conditionMap,
+                              List<CommandCondition> globalConditions,
+                              Map<Class<? extends CommandRegistrationHook>, CommandRegistrationHook> hooks) {
+
+        Collection<CommandCondition> classConditions = extractConditions(rClass.getAnnotations(), conditionMap);
+        Collection<CommandRegistrationHook> classHooks = extractHooks(rClass.getAnnotations(), hooks);
 
         for (ReflectionMethod method : rClass.getMethods()) {
 
@@ -52,9 +79,12 @@ public class CommandTreeBuilder {
                 Default def = method.getAnnotation(Default.class);
                 String syntax = def.value().trim();
 
-                node.setMethod(method);
-                node.setRawSyntax(syntax);
-                node.setArgs(parseArguments(method, syntax));
+                CommandMethod exec = new CommandMethod(rClass, method, syntax);
+                exec.getArgs().addAll(parseArguments(method, syntax));
+                exec.getConditions().addAll(mergeConditions(method.getAnnotations(), classConditions, conditionMap));
+
+                node.addMethod(exec);
+                runHooks(plugin, node, exec, method.getAnnotations(), classHooks, hooks);
                 continue;
             }
 
@@ -62,60 +92,126 @@ public class CommandTreeBuilder {
                 SubcommandInfo subInfo = method.getAnnotation(SubcommandInfo.class);
                 ParsedHeader subHeader = parseHeader(subInfo.value());
 
-                CommandNode childNode = new CommandNode(subHeader.id, subInfo.description(), subInfo.permission(), subHeader.rawSyntax);
-                childNode.setMethod(method);
-                childNode.setArgs(parseArguments(method, subHeader.rawSyntax));
-                childNode.addAliases(subInfo.aliases());
+                CommandNode childNode = node.getChild(subHeader.id).orElse(null);
 
-                node.addChild(childNode);
+                if (childNode == null) {
+                    childNode = new CommandNode(subHeader.id, subInfo.description(), subInfo.permission(), rClass);
+                    node.addChild(childNode);
 
-                if (!shouldRegister(plugin, childNode, conditions)) {
-                    node.getChildren().remove(childNode.getId());
-                    node.getPrimaryChildren().remove(childNode);
-                    continue;
+                    if (!shouldRegister(plugin, childNode, globalConditions)) {
+                        node.getChildren().remove(childNode.getId());
+                        node.getPrimaryChildren().remove(childNode);
+                        continue;
+                    }
+                } else if (childNode.getDescription().isEmpty() && !subInfo.description().isEmpty()) {
+                    childNode.setDescription(subInfo.description());
                 }
 
                 for (String alias : subInfo.aliases()) {
+                    if (!childNode.getAliases().contains(alias)) {
+                        childNode.addAlias(alias);
+                    }
                     node.registerChildAlias(alias, childNode);
                 }
 
-                for (CommandNodeProcessor processor : processors) {
-                    processor.process(plugin, node);
-                }
+                CommandMethod exec = new CommandMethod(rClass, method, subHeader.rawSyntax);
+                exec.getArgs().addAll(parseArguments(method, subHeader.rawSyntax));
+                exec.getConditions().addAll(mergeConditions(method.getAnnotations(), classConditions, conditionMap));
+
+                childNode.addMethod(exec);
+                runHooks(plugin, childNode, exec, method.getAnnotations(), classHooks, hooks);
             }
         }
 
-        for (SubCommand subCommand : getSubCommands(command)) {
+        for (SubCommand subCommand : getSubCommands(instance)) {
+            if (!subCommand.shouldRegister()) continue;
             ReflectionClass subClass = ReflectionClass.of(subCommand.getClass());
             ReflectionObject subObj = ReflectionObject.of(subCommand);
 
             CommandInfo subInfo = subClass.getAnnotation(CommandInfo.class);
             if (subInfo == null) continue;
 
-            CommandNode subCommandRoot = new CommandNode(rClass, subInfo.id(), subInfo.description(), subInfo.permission(), "");
-
+            CommandNode subCommandRoot = new CommandNode(subInfo.id(), subInfo.description(), subInfo.permission(), rClass);
             subCommandRoot.addAliases(subInfo.aliases());
+            subCommandRoot.getConditions().addAll(extractConditions(subClass.getAnnotations(), conditionMap));
 
-            if (!shouldRegister(plugin, subCommandRoot, conditions)) {
+            if (!shouldRegister(plugin, subCommandRoot, globalConditions)) {
                 continue;
             }
 
-            populateNode(plugin, subCommandRoot, rClass, subObj, conditions, processors);
-
-            for (CommandNodeProcessor processor : processors) {
-                processor.process(plugin, subCommandRoot);
-            }
+            populateNode(plugin, subCommandRoot, subClass, subObj, conditionMap, globalConditions, hooks);
 
             node.addChild(subCommandRoot);
+            for (String alias : subInfo.aliases()) {
+                node.registerChildAlias(alias, subCommandRoot);
+            }
+        }
+    }
 
+    private void runHooks(Plugin plugin, CommandNode node, CommandMethod exec,
+                          Annotation[] methodAnnotations,
+                          Collection<CommandRegistrationHook> classHooks,
+                          Map<Class<? extends CommandRegistrationHook>, CommandRegistrationHook> hooks) {
+        Set<CommandRegistrationHook> merged = new LinkedHashSet<>(extractHooks(methodAnnotations, hooks));
+        merged.addAll(classHooks);
+
+        for (CommandRegistrationHook hook : merged) {
+            hook.onRegister(plugin, node, exec);
+        }
+    }
+
+    private Collection<CommandRegistrationHook> extractHooks(Annotation[] annotations,
+                                                             Map<Class<? extends CommandRegistrationHook>, CommandRegistrationHook> hooks) {
+        if (annotations == null || annotations.length == 0) {
+            return Collections.emptyList();
         }
 
-        if (!node.hasExecutor() && !node.getPrimaryChildren().isEmpty()) {
-            String childrenSyntax = node.getPrimaryChildren().stream()
-                    .map(CommandNode::getId)
-                    .collect(Collectors.joining("|", "<", ">"));
-            node.setRawSyntax(childrenSyntax);
+        Set<CommandRegistrationHook> found = new LinkedHashSet<>();
+        for (Annotation annotation : annotations) {
+            CommandRegistrationHookLink meta = annotation instanceof CommandRegistrationHookLink
+                    ? (CommandRegistrationHookLink) annotation
+                    : annotation.annotationType().getAnnotation(CommandRegistrationHookLink.class);
+
+            if (meta != null) {
+                CommandRegistrationHook hook = hooks.computeIfAbsent(
+                        meta.value(),
+                        clazz -> (CommandRegistrationHook) ReflectionClass.of(clazz).newInstance().getObject()
+                );
+                found.add(hook);
+            }
         }
+        return found;
+    }
+
+    private List<CommandCondition> mergeConditions(Annotation[] methodAnnotations,
+                                                   Collection<CommandCondition> classConditions,
+                                                   Map<Class<? extends CommandCondition>, CommandCondition> conditionMap) {
+        Set<CommandCondition> merged = new LinkedHashSet<>(extractConditions(methodAnnotations, conditionMap));
+        merged.addAll(classConditions);
+        return new ArrayList<>(merged);
+    }
+
+    private Collection<CommandCondition> extractConditions(Annotation[] annotations,
+                                                           Map<Class<? extends CommandCondition>, CommandCondition> conditionMap) {
+        if (annotations == null || annotations.length == 0) {
+            return Collections.emptyList();
+        }
+
+        Set<CommandCondition> found = new LinkedHashSet<>();
+        for (Annotation annotation : annotations) {
+            CommandConditionLink meta = annotation instanceof CommandConditionLink
+                    ? (CommandConditionLink) annotation
+                    : annotation.annotationType().getAnnotation(CommandConditionLink.class);
+
+            if (meta != null) {
+                CommandCondition condition = conditionMap.computeIfAbsent(
+                        meta.value(),
+                        clazz -> (CommandCondition) ReflectionClass.of(clazz).newInstance().getObject()
+                );
+                found.add(condition);
+            }
+        }
+        return found;
     }
 
     private List<CommandArg> parseArguments(ReflectionMethod method, String rawSyntax) {
@@ -136,7 +232,7 @@ public class CommandTreeBuilder {
 
             boolean isGreedy = param.isAnnotationPresent(Guloso.class);
             if (isGreedy && i != params.length - 1) {
-                throw new IllegalStateException("@Greedy can only be used on the last parameter of " + method.getMethod().getName());
+                throw new IllegalStateException("@Guloso can only be used on the last parameter of " + method.getMethod().getName());
             }
 
             String argID = param.getName();
@@ -148,7 +244,7 @@ public class CommandTreeBuilder {
                     required = false;
                     argID = token.substring(1, token.length() - 1);
                 } else if (token.startsWith("<") && token.endsWith(">")) {
-                     argID = token.substring(1, token.length() - 1);
+                    argID = token.substring(1, token.length() - 1);
                 } else {
                     argID = token;
                 }
@@ -190,16 +286,15 @@ public class CommandTreeBuilder {
 
     private List<SubCommand> getSubCommands(ReflectionObject rObject) {
         Object instance = rObject.getObject();
-
         List<SubCommand> subCommands = new ArrayList<>();
 
         if (instance instanceof Command) {
             CommandInfo info = rObject.getRClass().getAnnotation(CommandInfo.class);
-
-            for (Class<SubCommand> subCommandClass : info.subcommands()) {
-                subCommands.add((SubCommand) ReflectionClass.of(subCommandClass).newInstance().getObject());
+            if (info != null) {
+                for (Class<? extends SubCommand> subCommandClass : info.subcommands()) {
+                    subCommands.add((SubCommand) ReflectionClass.of(subCommandClass).newInstance().getObject());
+                }
             }
-
         }
 
         return subCommands;
