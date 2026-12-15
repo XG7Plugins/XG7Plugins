@@ -23,6 +23,7 @@ public class CommandAuditEntry {
     private final String statusCode;
     private final boolean error;
     private final boolean async;
+    private final boolean pending;
     private final long durationMs;
 
     public String getTime() {
@@ -32,11 +33,18 @@ public class CommandAuditEntry {
     public String format() {
         StringBuilder builder = new StringBuilder();
         builder.append("§8[§7").append(getTime()).append("§8] ");
-        if (async) {
-            builder.append("§8[§7").append("ASYNC").append("§8] ");
-        }
+
+        if (async) builder.append("§8[§7").append("ASYNC").append("§8] ");
+
         builder.append("§b").append(actorName).append(player ? " §7(player)" : " §7(console)");
         builder.append(" §7-> §e/").append(command);
+
+        if (pending) {
+            builder.append(" §bPROCESSING...");
+            builder.append(" §8").append(durationMs).append("ms");
+            return builder.toString();
+        }
+
         builder.append(" §8(§7").append(target);
         if (method != null && !method.isEmpty()) {
             builder.append(" §8-> §f").append(method);

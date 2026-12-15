@@ -4,6 +4,7 @@ import com.xg7plugins.api.command.Command;
 import com.xg7plugins.api.command.CommandManager;
 import com.xg7plugins.api.platform.Platform;
 import com.xg7plugins.api.event.Listener;
+import com.xg7plugins.api.scheduler.ScheduledTask;
 import com.xg7plugins.api.utils.PluginLogger;
 
 import java.io.File;
@@ -49,6 +50,11 @@ public interface Plugin {
 
     default Set<ReloadCause> getCustomReloadCauses() {
         return Collections.emptySet();
+    }
+
+    default Set<ScheduledTask> getScheduledTasks() {
+        if (!CorePlugin.isInitialized()) return Collections.emptySet();
+        return CorePlugin.get().getTaskManager().getScheduledTasks(this);
     }
 
     default boolean isCore() {

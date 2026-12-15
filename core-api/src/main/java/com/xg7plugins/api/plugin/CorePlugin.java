@@ -13,6 +13,7 @@ import com.xg7plugins.api.command.CoreMainCommand;
 import com.xg7plugins.api.command.MainCommand;
 import com.xg7plugins.api.event.Listener;
 import com.xg7plugins.api.platform.Platform;
+import com.xg7plugins.api.scheduler.TaskManager;
 import com.xg7plugins.api.utils.PluginLogger;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -20,7 +21,7 @@ import lombok.Getter;
 
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 @Getter
-public final class CorePlugin {
+public class CorePlugin {
 
     @Getter
     private static CorePlugin instance;
@@ -29,6 +30,8 @@ public final class CorePlugin {
 
     private final Platform platform;
     private final Plugin host;
+
+    private final TaskManager taskManager;
 
     public PluginLogger getPluginLogger() {
         return host.getPluginLogger();
@@ -216,6 +219,11 @@ public final class CorePlugin {
 
         plugin.onPluginDisable();
 
+        logger.info("info", "Cancelling plugin tasks...");
+        if (taskManager != null) {
+            taskManager.cancelAll(plugin);
+        }
+
         logger.info("info", "Disabling plugin events...");
         platform.getEventBus().unregisterAllListeners(plugin);
         platform.onPluginDisable(plugin);
@@ -238,11 +246,19 @@ public final class CorePlugin {
     }
 
     public static void initialize(Platform platform, Plugin host) {
-        if (instance == null) instance = new CorePlugin(platform, host);
+        if (instance == null) {
+            instance = new CorePlugin(platform, host, new TaskManager(
+                    platform.getScheduler(),
+                    Math.max(1, Runtime.getRuntime().availableProcessors())
+            ));
+        }
     }
 
     public static void shutdown(Plugin caller) {
         if (instance != null && instance.isHost(caller)) {
+            if (instance.taskManager != null) {
+                instance.taskManager.shutdown();
+            }
             instance.plugins.clear();
             instance = null;
         }

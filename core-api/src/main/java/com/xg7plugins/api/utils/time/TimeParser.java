@@ -63,6 +63,10 @@ public class TimeParser {
         return milliseconds;
     }
 
+    public static Time convertToTime(String timeStr) throws TimeParseException {
+        return Time.of(convertToMilliseconds(timeStr));
+    }
+
     /**
      * Replaces time placeholders in the format @TIME_FORMAT:milli@ within the input string
      * @param str the input string containing time placeholders
@@ -90,28 +94,6 @@ public class TimeParser {
         matcher.appendTail(result);
 
         return result.toString();
-    }
-
-    /**
-     * Converts Minecraft server ticks to milliseconds
-     * 1 tick = 50 milliseconds
-     *
-     * @param ticks number of ticks to convert
-     * @return equivalent time in milliseconds
-     */
-    public static long convertTicksToMillis(long ticks) {
-        return ticks * 50;
-    }
-
-    /**
-     * Converts milliseconds to Minecraft server ticks
-     * 50 milliseconds = 1 tick
-     *
-     * @param millis time in milliseconds to convert
-     * @return equivalent number of ticks
-     */
-    public static long convertMillisToTicks(long millis) {
-        return millis / 50;
     }
 
     /**

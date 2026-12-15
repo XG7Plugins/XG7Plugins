@@ -12,8 +12,14 @@ allprojects {
 
     version = rootProject.version
 
-    dependencies {
+    repositories {
+        mavenCentral()
+        maven { url = 'https://jitpack.io' }
+        maven { url = 'https://hub.spigotmc.org/nexus/content/repositories/snapshots/' }
+        maven { url = 'https://oss.sonatype.org/content/groups/public/' }
+    }
 
+    dependencies {
         compileOnly 'org.projectlombok:lombok:1.18.48'
         annotationProcessor 'org.projectlombok:lombok:1.18.48'
         compileOnly 'org.jetbrains:annotations:26.0.2-1'
@@ -23,21 +29,19 @@ allprojects {
         testCompileOnly 'org.jetbrains:annotations:26.0.2-1'
     }
 
-    java {
-        toolchain {
-            languageVersion = JavaLanguageVersion.of(8)
-        }
-    }
-
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'
     }
+}
 
-    repositories {
-        mavenCentral()
-        maven { url = 'https://jitpack.io' }
-        maven { url = 'https://hub.spigotmc.org/nexus/content/repositories/snapshots/' }
-        maven { url = 'https://oss.sonatype.org/content/groups/public/' }
+// Aplica Java 8 apenas nos módulos que não são o Folia
+subprojects {
+    if (name != 'core-platform-folia') {
+        java {
+            toolchain {
+                languageVersion = JavaLanguageVersion.of(8)
+            }
+        }
     }
 }
 
@@ -45,6 +49,7 @@ evaluationDependsOn(':core-plugin-spigot')
 
 runPaper {
     disablePluginJarDetection()
+    folia.registerTask()
 }
 
 tasks.named('runServer') {
@@ -55,10 +60,11 @@ tasks.named('runServer') {
     pluginJars.from(project(':core-plugin-spigot').tasks.named('shadowJar').flatMap { it.archiveFile })
 }
 
-publishing {
-    publications {
-        mavenJava(MavenPublication) {
-            from components.java
-        }
-    }
+tasks.named('runFolia') {
+    minecraftVersion('1.21.11')
+    runDirectory = file("$rootDir/run-folia")
+    javaLauncher.set(javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(21)
+    })
+    pluginJars.from(project(':core-plugin-spigot').tasks.named('shadowJar').flatMap { it.archiveFile })
 }

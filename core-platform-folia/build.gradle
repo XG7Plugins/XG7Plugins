@@ -1,0 +1,25 @@
+plugins {
+    id 'java'
+}
+
+group = 'com.xg7plugins.folia'
+version = '2.0-SNAPSHOT'
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+}
+
+dependencies {
+
+    compileOnly project(':core-api')
+    compileOnly project(':core-platform-spigot')
+
+    compileOnly 'dev.folia:folia-api:1.20.1-R0.1-SNAPSHOT'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}

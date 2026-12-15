@@ -1,5 +1,7 @@
 package com.xg7plugins.api.text.sender;
 
+import com.xg7plugins.api.plugin.CorePlugin;
+import com.xg7plugins.api.text.TextProvider;
 import com.xg7plugins.api.utils.Pair;
 import com.xg7plugins.api.utils.PluginLogger;
 import lombok.AllArgsConstructor;
@@ -28,6 +30,11 @@ public class TextSenderDeserializer {
             String name = senderMatcher.group(1).toUpperCase(Locale.ROOT);
             String argsGroup = senderMatcher.group(2);
             String[] args = argsGroup == null ? null : argsGroup.split(":");
+
+            TextProvider textProvider = CorePlugin.get().getPlatform().getTextProvider();
+            if (!textProvider.containsSender(name)) {
+                return Pair.of(SenderTag.DEFAULT_TAG, text);
+            }
 
             SenderTag tag = new SenderTag(name, args, raw);
 

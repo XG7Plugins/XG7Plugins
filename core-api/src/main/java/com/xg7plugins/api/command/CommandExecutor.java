@@ -9,6 +9,7 @@ import com.xg7plugins.api.command.node.CommandMethod;
 import com.xg7plugins.api.command.node.CommandNode;
 import com.xg7plugins.api.command.processor.CommandExecutionContext;
 import com.xg7plugins.api.command.processor.CommandProcessor;
+import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.utils.reflection.ReflectionMethod;
 import lombok.AllArgsConstructor;
 
@@ -137,14 +138,18 @@ public class CommandExecutor {
 
                 if (context.isAsync()) {
                     //TODO: EXECUTE ASYNC
-                    Object result = method.invoke(invokeParams);
-                    CommandState state = (result instanceof CommandState) ? (CommandState) result : CommandState.FINE;
-                    if (state != CommandState.FINE) state.send(actor);
-                    context.setState(state);
-                    commandManager.getAuditLog().record(context, System.currentTimeMillis() - start);
-                    exec.getProcessors().forEach(cp -> cp.postRun(context, state));
+
+                    CorePlugin.get().getTaskManager().runAsync("commands", () -> {
+                        Object result = method.invoke(invokeParams);
+                        CommandState state = (result instanceof CommandState) ? (CommandState) result : CommandState.FINE;
+                        if (state != CommandState.FINE) state.send(actor);
+                        context.setState(state);
+                        commandManager.getAuditLog().record(context, System.currentTimeMillis() - start);
+                        exec.getProcessors().forEach(cp -> cp.postRun(context, state));
+                    });
 
                     context.setState(CommandState.PENDING);
+                    commandManager.getAuditLog().record(context, System.currentTimeMillis() - start);
                     return;
                 }
 

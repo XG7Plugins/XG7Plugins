@@ -9,6 +9,7 @@ import com.xg7plugins.api.actor.PlatformPlayer;
 import com.xg7plugins.api.actor.PlayerRegistry;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
+import com.xg7plugins.api.scheduler.PlatformScheduler;
 import com.xg7plugins.api.text.Text;
 import com.xg7plugins.api.text.TextProvider;
 import org.jetbrains.annotations.NotNull;
@@ -21,11 +22,11 @@ public interface Platform {
     PlatformType getPlatformType();
     PlatformAdapter getPlatformAdapter();
 
+    CommandRegistrar getCommandRegistrar();
     EventBus getEventBus();
-
+    PlatformScheduler getScheduler();
     TextProvider getTextProvider();
     PlayerRegistry<?> getPlayerRegistry();
-    CommandRegistrar getCommandRegistrar();
 
     CorePlugin getCore();
 

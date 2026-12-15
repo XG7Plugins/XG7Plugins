@@ -41,10 +41,22 @@ public class BukkitMetrics {
     private final BukkitMetrics.BukkitMetricsBase BukkitMetricsBase;
 
     public static BukkitMetrics loadBukkitMetrics(JavaPlugin pl, int serviceId) {
-        return new BukkitMetrics(pl, serviceId);
+        return new BukkitMetrics(pl, serviceId, (submitDataTask) -> {
+            Bukkit.getScheduler().runTask(pl, submitDataTask);
+        });
+    }
+
+    public static BukkitMetrics loadBukkitMetrics(JavaPlugin pl, int serviceId, Consumer<Runnable> submitTaskConsumer) {
+        return new BukkitMetrics(pl, serviceId, submitTaskConsumer);
     }
 
     public BukkitMetrics(JavaPlugin plugin, int serviceId) {
+        this(plugin, serviceId, (submitDataTask) -> {
+            Bukkit.getScheduler().runTask(plugin, submitDataTask);
+        });
+    }
+
+    public BukkitMetrics(JavaPlugin plugin, int serviceId, Consumer<Runnable> submitTaskConsumer) {
         this.plugin = plugin;
         File bStatsFolder = new File(plugin.getDataFolder().getParentFile(), "bStats");
         File configFile = new File(bStatsFolder, "config.yml");
@@ -69,9 +81,7 @@ public class BukkitMetrics {
         boolean logSentData = config.getBoolean("logSentData", false);
         boolean logResponseStatusText = config.getBoolean("logResponseStatusText", false);
         Objects.requireNonNull(plugin);
-        this.BukkitMetricsBase = new BukkitMetrics.BukkitMetricsBase("bukkit", serverUUID, serviceId, enabled, this::appendPlatformData, this::appendServiceData, (submitDataTask) -> {
-            Bukkit.getScheduler().runTask(plugin, submitDataTask);
-        }, plugin::isEnabled, (message, error) -> {
+        this.BukkitMetricsBase = new BukkitMetrics.BukkitMetricsBase("bukkit", serverUUID, serviceId, enabled, this::appendPlatformData, this::appendServiceData, submitTaskConsumer, plugin::isEnabled, (message, error) -> {
             this.plugin.getLogger().log(Level.WARNING, message, error);
         }, (message) -> {
             this.plugin.getLogger().log(Level.INFO, message);
@@ -491,13 +501,11 @@ public class BukkitMetrics {
         private final boolean logErrors;
         private final boolean logSentData;
         private final boolean logResponseStatusText;
-        private final Set<BukkitMetrics.CustomChart> customCharts = new HashSet();
+        private final Set<BukkitMetrics.CustomChart> customCharts = new HashSet<>();
         private final boolean enabled;
 
         public BukkitMetricsBase(String platform, String serverUuid, int serviceId, boolean enabled, Consumer<BukkitMetrics.JsonObjectBuilder> appendPlatformDataConsumer, Consumer<BukkitMetrics.JsonObjectBuilder> appendServiceDataConsumer, Consumer<Runnable> submitTaskConsumer, Supplier<Boolean> checkServiceEnabledSupplier, BiConsumer<String, Throwable> errorLogger, Consumer<String> infoLogger, boolean logErrors, boolean logSentData, boolean logResponseStatusText) {
-            ScheduledThreadPoolExecutor scheduler = new ScheduledThreadPoolExecutor(1, (task) -> {
-                return new Thread(task, "bStats-BukkitMetrics");
-            });
+            ScheduledThreadPoolExecutor scheduler = new ScheduledThreadPoolExecutor(1, (task) -> new Thread(task, "bStats-BukkitMetrics"));
             scheduler.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
             this.scheduler = scheduler;
             this.platform = platform;

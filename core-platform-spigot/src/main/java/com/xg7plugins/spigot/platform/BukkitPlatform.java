@@ -8,6 +8,7 @@ import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.actor.PlatformPlayer;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
+import com.xg7plugins.api.scheduler.PlatformScheduler;
 import com.xg7plugins.api.text.Text;
 import com.xg7plugins.api.text.TextProvider;
 import com.xg7plugins.api.text.processor.impl.ActorProcessor;
@@ -17,6 +18,7 @@ import com.xg7plugins.api.text.processor.impl.TimeProcessor;
 import com.xg7plugins.api.text.sender.impl.ActionBarSender;
 import com.xg7plugins.api.text.sender.impl.ChatSender;
 import com.xg7plugins.api.text.sender.impl.TitleSender;
+import com.xg7plugins.api.utils.reflection.ReflectionClass;
 import com.xg7plugins.spigot.actor.BukkitCommandActor;
 import com.xg7plugins.spigot.actor.BukkitOfflinePlatformPlayer;
 import com.xg7plugins.spigot.actor.BukkitPlayerRegistry;
@@ -27,8 +29,10 @@ import com.xg7plugins.spigot.event.listener.BukkitConnectionListener;
 import com.xg7plugins.spigot.text.processor.PlaceholderAPIProcessor;
 import com.xg7plugins.spigot.text.serializer.AdventureTextSerializer;
 import com.xg7plugins.spigot.text.serializer.LegacyTextSerializer;
+import com.xg7plugins.spigot.scheduler.BukkitPlatformScheduler;
 import com.xg7plugins.spigot.utils.BukkitMetrics;
 import lombok.Getter;
+import net.kyori.adventure.key.Key;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -50,10 +54,16 @@ public class BukkitPlatform implements Platform {
     private final BukkitPlayerRegistry playerRegistry = new BukkitPlayerRegistry(this);
     private final TextProvider textProvider = new TextProvider(this);
     private final BukkitCommandRegistrar commandRegistrar = new BukkitCommandRegistrar();
+    private final BukkitPlatformScheduler scheduler = new BukkitPlatformScheduler(this);
 
     @Override
     public PlatformType getPlatformType() {
         return PlatformType.PAPER_SPIGOT;
+    }
+
+    @Override
+    public PlatformScheduler getScheduler() {
+        return scheduler;
     }
 
     @Override
@@ -163,5 +173,24 @@ public class BukkitPlatform implements Platform {
     public @NotNull OfflinePlatformPlayer getOfflinePlatformPlayer(UUID id) {
         OfflinePlayer offlinePlayer = Bukkit.getOfflinePlayer(id);
         return offlinePlayer.isOnline() ? getPlayer(offlinePlayer.getUniqueId()) : new BukkitOfflinePlatformPlayer(offlinePlayer);
+    }
+
+    public static boolean isFolia() {
+        try {
+
+            Key key = Key.key("papermc", "folia");
+
+            return ReflectionClass.of("io.papermc.paper.ServerBuildInfo")
+                    .getMethod("buildInfo")
+                    .invokeToRObject()
+                    .getMethod("isBrandCompatible", Key.class)
+                    .invoke(key);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    public static boolean isPaper() {
+        return ReflectionClass.exists("com.destroystokyo.paper.PaperConfig") || ReflectionClass.exists("io.papermc.paper.configuration.Configuration");
     }
 }

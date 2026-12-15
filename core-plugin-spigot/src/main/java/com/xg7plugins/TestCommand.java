@@ -17,8 +17,17 @@ import com.xg7plugins.api.command.annotation.processors.Async;
 import com.xg7plugins.api.command.annotation.processors.AuditLog;
 import com.xg7plugins.api.platform.Platform;
 import com.xg7plugins.api.plugin.CorePlugin;
+import com.xg7plugins.api.plugin.Plugin;
+import com.xg7plugins.api.scheduler.ScheduledTask;
+import com.xg7plugins.api.scheduler.TaskManager;
 import com.xg7plugins.api.text.Text;
+import com.xg7plugins.api.utils.time.Time;
 import com.xg7plugins.spigot.actor.BukkitCommandActor;
+import com.xg7plugins.spigot.platform.BukkitPlatform;
+import org.bukkit.entity.Entity;
+
+import java.lang.reflect.Field;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @CommandInfo(
         id = "testcmd",
@@ -123,7 +132,184 @@ public class TestCommand implements Command {
         return CommandState.error("unknown-reload-cause");
     }
 
-    // 8. SubCommand registrado via classe separada em @CommandInfo(subcommands = ...)
+    // 8. Sistema de tasks: sync + as 3 opções de agendamento assíncrono + getScheduledTasks()
+    // Teste: /testcmd tasks e /testcmd tasks cancel
+    @SubcommandInfo(
+            value = "tasks [action]",
+            aliases = {"tarefas"},
+            description = "Agenda tasks de teste: sync, as 3 opções async e nativas da plataforma"
+    )
+    public CommandState onTasks(CommandActor actor, @Suggestions({"cancel"}) String action) {
+        Plugin plugin = CorePlugin.get().getHost();
+        TaskManager taskManager = CorePlugin.get().getTaskManager();
+
+        if (action != null && action.equalsIgnoreCase("cancel")) {
+            taskManager.cancelAll(plugin);
+            actor.sendMessage("§a[Tasks] §fTodas as tasks de §b" + plugin.name()
+                    + " §fforam canceladas. Ativas agora: §e" + plugin.getScheduledTasks().size());
+            return CommandState.FINE;
+        }
+
+        actor.sendMessage("§6=== §eTeste do sistema de Tasks §6===");
+
+        // --- SYNC ---
+        ScheduledTask syncDelayed = taskManager.scheduleSync(plugin, 40L, () ->
+                actor.sendMessage("§a[Sync] §fTask única executada após 2s!"));
+        actor.sendMessage("§7- §fSync única (delay 2s): §b" + syncDelayed.getId());
+
+        ScheduledTask syncRepeating = taskManager.scheduleSyncRepeating(plugin, 0L, 100L, t ->
+                actor.sendMessage("§a[Sync] §fRepetindo a cada 5s → §b" + t.getId()));
+        actor.sendMessage("§7- §fSync repetindo (5s): §b" + syncRepeating.getId());
+
+        // --- ASYNC: as 3 opções ---
+        taskManager.runAsync(() ->
+                actor.sendMessage("§b[Async 1/3] §fImediato no pool padrão de threads!"));
+        actor.sendMessage("§7- §fAsync imediato (runAsync): §aagendado");
+
+        ScheduledTask asyncDelayed = taskManager.scheduleAsync(plugin, Time.seconds(3), () ->
+                actor.sendMessage("§b[Async 2/3] §fExecutado com delay de 3s no pool padrão!"));
+        actor.sendMessage("§7- §fAsync com delay (3s): §b" + asyncDelayed.getId());
+
+        ScheduledTask asyncRepeating = taskManager.scheduleAsyncRepeating(plugin, Time.seconds(1), Time.seconds(5), t ->
+                actor.sendMessage("§b[Async 3/3] §fRepetindo a cada 5s no pool padrão!"));
+        actor.sendMessage("§7- §fAsync repetindo (5s): §b" + asyncRepeating.getId());
+
+        // --- ASYNC nativo da plataforma ---
+        taskManager.runAsyncNative(plugin, () ->
+                actor.sendMessage("§d[Async Nativo] §fExecutado pelo scheduler nativo da plataforma!"));
+        actor.sendMessage("§7- §fAsync nativo (plataforma): §aagendado");
+
+        AtomicInteger seconds = new AtomicInteger();
+
+        ScheduledTask syncRepeatingCancel = taskManager.scheduleSyncRepeating(plugin, 0L, 100L, t -> {
+
+            if (t.isCancelled()) {
+                actor.sendMessage("§b§lAinda aqui?");
+                return;
+            }
+
+            actor.sendMessage("§a[SyncCancel/" +  seconds.incrementAndGet() + "] §fRepetindo a cada 5s → §b" + t.getId());
+
+            if (seconds.get() == 5) {
+                t.cancel();
+            }
+        });
+        actor.sendMessage("§7- §fSync repetindo (5s): §b" + syncRepeatingCancel.getId());
+
+
+        actor.sendMessage("§6Tasks ativas de §e" + plugin.name() + "§6: §b" + plugin.getScheduledTasks().size());
+        return CommandState.FINE;
+    }
+
+    // 9. Teste de Folia: plataforma + threads do scheduler (sync, entity, region, async)
+    // Teste: /testcmd folia e /testcmd folia cancel
+    @SubcommandInfo(
+            value = "folia [action]",
+            aliases = {"fl"},
+            description = "Valida o scheduler em Folia (e o fallback em Bukkit) reportando as threads"
+    )
+    public CommandState onFolia(CommandActor actor, @Suggestions({"cancel"}) String action) {
+        Plugin plugin = CorePlugin.get().getHost();
+        TaskManager taskManager = CorePlugin.get().getTaskManager();
+        Platform platform = Platform.getInstance();
+
+        if (action != null && action.equalsIgnoreCase("cancel")) {
+            taskManager.cancelAll(plugin);
+            actor.sendMessage("§a[Folia] §fTodas as tasks de §b" + plugin.name()
+                    + " §fforam canceladas. Ativas agora: §e" + plugin.getScheduledTasks().size());
+            return CommandState.FINE;
+        }
+
+        actor.sendMessage("§6=== §eTeste Folia/Bukkit §6===");
+        actor.sendMessage("§7- §fPlataforma: §b" + platform.getPlatformType()
+                + " §7(" + platform.getScheduler().getClass().getSimpleName() + ")");
+        actor.sendMessage("§7- §fFolia no servidor: §b" + (BukkitPlatform.isFolia() ? "SIM" : "NÃO"));
+        actor.sendMessage("§7- §fThread do comando: §b" + Thread.currentThread().getName());
+
+        // --- SYNC: GlobalRegionScheduler no Folia / Server thread no Bukkit ---
+        taskManager.scheduleSync(plugin, 20L, () ->
+                report(plugin, actor, "§a[Sync]", Thread.currentThread().getName()));
+
+        // --- ENTITY + REGION: EntityScheduler/RegionScheduler no Folia / fallback sync no Bukkit ---
+        Object handle = actor.getHandle();
+        System.out.println("[FOLIA] handle=" + handle + " class="
+                + (handle == null ? "null" : handle.getClass().getName())
+                + " isEntity=" + (handle instanceof Entity));
+        if (handle instanceof Entity) {
+            ScheduledTask entityTask = taskManager.scheduleAt(plugin, handle, 0L, () ->
+                    report(plugin, actor, "§b[Entity]", Thread.currentThread().getName()));
+            ScheduledTask regionTask = taskManager.scheduleAt(plugin, ((Entity) handle).getLocation(), 20L, () ->
+                    report(plugin, actor, "§d[Region]", Thread.currentThread().getName()));
+            System.out.println("[FOLIA] entityTask state=" + entityTask.getState()
+                    + " regionTask state=" + regionTask.getState());
+            System.out.println("[FOLIA] entityScheduler right after schedule: " + dumpEntityScheduler(handle));
+            taskManager.scheduleSync(plugin, 60L, () -> System.out.println("[FOLIA] entityScheduler @3s: "
+                    + dumpEntityScheduler(handle)
+                    + " | entityTask=" + entityTask.getState() + " regionTask=" + regionTask.getState()));
+        } else {
+            actor.sendMessage("§7- §fEntity/Region: §7pulado (executor não é jogador)");
+        }
+
+        // --- ASYNC nativo: AsyncScheduler no Folia / scheduler assíncrono do Bukkit ---
+        taskManager.runAsyncNative(plugin, () ->
+                report(plugin, actor, "§e[Async Nativo]", Thread.currentThread().getName()));
+        taskManager.scheduleAsyncNative(plugin, 40L, () ->
+                report(plugin, actor, "§e[Async Nativo com delay]", Thread.currentThread().getName()));
+
+        // --- SYNC repetindo que se auto-cancela após 5 execuções ---
+        AtomicInteger runs = new AtomicInteger();
+        ScheduledTask repeating = taskManager.scheduleSyncRepeating(plugin, 20L, 20L, t -> {
+            int current = runs.incrementAndGet();
+            actor.sendMessage("§a[Sync Repetindo/" + current + "] §fthread §b"
+                    + Thread.currentThread().getName() + " §7→ §b" + t.getId());
+            if (current >= 5) {
+                t.cancel();
+                actor.sendMessage("§a[Sync Repetindo] §fAuto-cancelada após 5 execuções.");
+            }
+        });
+        actor.sendMessage("§7- §fSync repetindo (1s): §b" + repeating.getId());
+
+        actor.sendMessage("§6Tasks ativas de §e" + plugin.name() + "§6: §b" + plugin.getScheduledTasks().size());
+        return CommandState.FINE;
+    }
+
+    // Volta para uma thread segura (entity do jogador no Folia) antes de enviar a mensagem
+    private void report(Plugin plugin, CommandActor actor, String tag, String thread) {
+        String message = tag + " §fexecutou na thread §b" + thread;
+        Object handle = actor.getHandle();
+        System.out.println("[FOLIA-REPORT] " + tag.replace("§", "") + " fired on " + thread
+                + " -> hop=" + (handle instanceof Entity ? "entity" : "sync"));
+
+        if (handle instanceof Entity) {
+            CorePlugin.get().getTaskManager().runAt(plugin, handle, () -> actor.sendMessage(message));
+            return;
+        }
+        CorePlugin.get().getTaskManager().runSync(plugin, () -> actor.sendMessage(message));
+    }
+
+    private static String dumpEntityScheduler(Object handle) {
+        try {
+            Field f = handle.getClass().getField("taskScheduler");
+            Object sched = f.get(handle);
+            Class<?> c = sched.getClass();
+            StringBuilder sb = new StringBuilder();
+            for (String name : new String[]{"tickCount", "scheduledList", "oneTimeDelayed"}) {
+                Field sf = c.getDeclaredField(name);
+                sf.setAccessible(true);
+                Object v = sf.get(sched);
+                if ("oneTimeDelayed".equals(name) && v != null) {
+                    sb.append(name).append("=").append(v).append(" ");
+                    continue;
+                }
+                sb.append(name).append("=").append(v).append(" ");
+            }
+            return sb.toString();
+        } catch (Throwable t) {
+            return "err:" + t;
+        }
+    }
+
+    // 10. SubCommand registrado via classe separada em @CommandInfo(subcommands = ...)
     // Teste: /testcmd extra e /testcmd extra ping <vezes>
     @CommandInfo(
             id = "extra",

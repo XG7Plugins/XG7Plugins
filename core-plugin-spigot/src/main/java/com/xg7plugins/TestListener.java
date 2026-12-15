@@ -11,7 +11,7 @@ public class TestListener implements Listener {
     @EventHandler
     @RequiresPermission(value = "test.permission", messageValue = "&cYou don't have permission to test this! %player%")
     public void onMove(PlayerMoveEvent event) {
-        Text.format("Player %player% moved!").send(event.getPlayer());
+//        System.out.println("Player moved: " + event.getPlayer().getName());
     }
 
 }

@@ -3,5 +3,7 @@ version: '${version}'
 main: com.xg7plugins.SevenCore
 api-version: '1.13'
 
+folia-supported: true
+
 softdepend:
   - PlaceholderAPI

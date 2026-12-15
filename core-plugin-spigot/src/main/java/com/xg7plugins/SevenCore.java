@@ -22,6 +22,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.Executors;
 
 @Getter
 
@@ -30,7 +31,7 @@ public final class SevenCore extends JavaPlugin implements Plugin {
     @Setter
     private volatile boolean pluginEnabled = true;
 
-    private final BukkitPlatform platform = new BukkitPlatform();
+    private final Platform platform = createPlatform();
     private final PluginLogger pluginLogger = new PluginLogger(this, Bukkit.getLogger());
     private final CommandManager commandManager = new CommandManager(this);
 
@@ -60,11 +61,17 @@ public final class SevenCore extends JavaPlugin implements Plugin {
     @Override
     public void onPluginLoad() {
         pluginLogger.info("test", "onPluginLoad");
+
+        pluginLogger.info("test", "Registering scheduled test task executors...");
+        platform.getCore().getTaskManager().registerExecutor("test", Executors.newSingleThreadExecutor());
     }
 
     @Override
     public void onPluginEnable() {
         pluginLogger.info("test", "onPluginEnable");
+
+        pluginLogger.info("test", "Registering scheduled test tasks...");
+        CorePlugin.get().getTaskManager().registerTimerTasks(this, new SchedulerTestTask());
     }
 
     @Override
@@ -107,5 +114,19 @@ public final class SevenCore extends JavaPlugin implements Plugin {
     @Override
     public List<Command> loadCommands() {
         return Arrays.asList(new TestCommand());
+    }
+
+    private static Platform createPlatform() {
+        if (BukkitPlatform.isFolia()) {
+            try {
+                return (Platform) Class.forName("com.xg7plugins.folia.platform.FoliaPlatform")
+                        .getDeclaredConstructor()
+                        .newInstance();
+            } catch (Exception e) {
+                Bukkit.getLogger().warning("[7Core] Failed to initialize FoliaPlatform, "
+                        + "falling back to BukkitPlatform: " + e.getMessage());
+            }
+        }
+        return new BukkitPlatform();
     }
 }

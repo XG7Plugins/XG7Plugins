@@ -17,6 +17,8 @@ import java.util.Date;
 @AllArgsConstructor
 public class Time {
 
+    public static final Time ZERO = new Time(0);
+
     /**
      * The time value stored in milliseconds
      */
@@ -65,6 +67,31 @@ public class Time {
     public static Time of(int days, int hours, int minutes, int seconds) {
         return new Time(days * 86400000L + hours * 3600000L + minutes * 60000L + seconds * 1000L);
     }
+
+    public static Time milliseconds(int milliseconds) {
+        return new Time(milliseconds);
+    }
+
+    public static Time seconds(int seconds) {
+        return new Time(seconds * 1000L);
+    }
+
+    public static Time minutes(int minutes) {
+        return new Time(minutes * 60000L);
+    }
+
+    public static Time hours(int hours) {
+        return new Time(hours * 3600000L);
+    }
+
+    public static Time days(int days) {
+        return new Time(days * 86400000L);
+    }
+
+    public static Time weeks(int weeks) {
+        return new Time(weeks * 604800000L);
+    }
+
 
     /**
      * Creates a Time instance from a time pattern string
@@ -197,9 +224,6 @@ public class Time {
     }
     public long toDays() {
         return milliseconds / 86400000;
-    }
-    public long toTicks() {
-        return milliseconds / 50;
     }
 
     @Override

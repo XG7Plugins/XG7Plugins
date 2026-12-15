@@ -48,6 +48,7 @@ public class CommandAuditLog {
                 state.getStatusCode(),
                 state.isError(),
                 context.isAsync(),
+                context.getState() == CommandState.PENDING,
                 durationMs
         );
 
