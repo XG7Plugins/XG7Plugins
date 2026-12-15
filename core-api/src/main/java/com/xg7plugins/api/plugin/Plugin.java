@@ -1,5 +1,6 @@
 package com.xg7plugins.api.plugin;
 
+import com.xg7plugins.api.command.Command;
 import com.xg7plugins.api.command.CommandManager;
 import com.xg7plugins.api.platform.Platform;
 import com.xg7plugins.api.event.Listener;
@@ -32,6 +33,9 @@ public interface Plugin {
     default void onPluginDisable() {};
 
     default List<Listener> loadEventListeners() {
+        return Collections.emptyList();
+    }
+    default List<Command> loadCommands() {
         return Collections.emptyList();
     }
 

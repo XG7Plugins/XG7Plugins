@@ -18,7 +18,7 @@ public class ConditionProcessor implements TextProcessor {
 
     @Override
     public String process(Plugin plugin, String text, CommandActor actor) {
-        if (text == null || !text.contains("?")) return text;
+        if (text == null || !text.contains("?") || actor == null) return text;
 
         Matcher matcher = CONDITION_PATTERN.matcher(text);
         StringBuffer sb = new StringBuffer();
@@ -39,9 +39,9 @@ public class ConditionProcessor implements TextProcessor {
     private boolean evaluate(String type, String expr, CommandActor actor) {
         switch (type) {
             case "PERMISSION":
-                return actor != null && actor.hasPermission(expr);
+                return actor.hasPermission(expr);
             case "NOT_PERMISSION":
-                return actor == null || !actor.hasPermission(expr);
+                return !actor.hasPermission(expr);
             case "IF":
                 return Boolean.parseBoolean(expr) || expr.equalsIgnoreCase("yes") || expr.equals("1");
             case "EQUALS": {

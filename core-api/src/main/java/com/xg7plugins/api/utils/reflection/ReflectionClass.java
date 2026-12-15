@@ -35,6 +35,8 @@ public class ReflectionClass {
     @Getter
     private final Class<?> clazz;
 
+    private Constructor<?> constructor;
+
     /**
      * Creates a new instance of the class using the currently set constructor.
      *
@@ -43,7 +45,10 @@ public class ReflectionClass {
      */
     public ReflectionObject newInstance(Object... args) {
         try {
-            return new ReflectionObject(getConstructor().newInstance(args));
+            if (constructor == null) {
+                getConstructor();
+            }
+            return new ReflectionObject(constructor.newInstance(args));
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -70,8 +75,8 @@ public class ReflectionClass {
      */
     public ReflectionClass getConstructor(Class<?>... parameterTypes) {
         try {
-            Constructor<?> constructor = clazz.getDeclaredConstructor(parameterTypes);
-            constructor.setAccessible(true);
+            this.constructor = clazz.getDeclaredConstructor(parameterTypes);
+            this.constructor.setAccessible(true);
         } catch (NoSuchMethodException e) {
             throw new RuntimeException(e);
         }
@@ -148,8 +153,9 @@ public class ReflectionClass {
         List<ReflectionMethod> methods = new ArrayList<>();
         Class<?> current = clazz;
 
-        while (current != null && current != Object.class) {
+        while (current != null && current != Object.class && current != Class.class) {
             for (Method method : current.getDeclaredMethods()) {
+                if (method.isBridge() || method.isSynthetic()) continue;
                 methods.add(new ReflectionMethod(method));
             }
             current = current.getSuperclass();

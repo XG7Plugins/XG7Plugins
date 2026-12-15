@@ -20,6 +20,7 @@ public class CommandState {
     // Predefined CommandState instances for common scenarios
 
     public static final CommandState FINE = new CommandState(false, null, "fine", null, null);
+    public static final CommandState PENDING = new CommandState(false, null, "pending", null, null);
     public static final CommandState ERROR = new CommandState(true, null, "internal-error", "An internal error occurred while executing this command.", null);
 
     public static final CommandState NOT_A_PLAYER = error("not-a-player", "You must be a player to execute this command!");
@@ -96,7 +97,8 @@ public class CommandState {
      * @return A CommandState indicating a syntax error.
      */
     public static CommandState syntaxError(String syntax) {
-        return error("syntax-error", Pair.of("syntax", syntax));
+        return error("syntax-error", "You are using the command incorrectly! The right way is %syntax%",
+                Pair.of("syntax", syntax));
     }
 
     /**
@@ -105,7 +107,8 @@ public class CommandState {
      * @return A CommandState indicating a type error.
      */
     public static CommandState typeError(String input, String type) {
-        return error("type-error", Pair.of("input", input), Pair.of("type", type));
+        return error("type-error", "Invalid value %input%! Expected type: %type%",
+                Pair.of("input", input), Pair.of("type", type));
     }
 
     @Override

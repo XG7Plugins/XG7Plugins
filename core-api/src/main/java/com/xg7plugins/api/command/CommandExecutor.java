@@ -7,6 +7,8 @@ import com.xg7plugins.api.command.condition.CommandCondition;
 import com.xg7plugins.api.command.node.CommandArg;
 import com.xg7plugins.api.command.node.CommandMethod;
 import com.xg7plugins.api.command.node.CommandNode;
+import com.xg7plugins.api.command.processor.CommandExecutionContext;
+import com.xg7plugins.api.command.processor.CommandProcessor;
 import com.xg7plugins.api.utils.reflection.ReflectionMethod;
 import lombok.AllArgsConstructor;
 
@@ -27,6 +29,9 @@ public class CommandExecutor {
             return;
         }
 
+        CommandExecutionContext context = new CommandExecutionContext(commandManager.getPlugin(), actor, current, label, args);
+        long start = System.currentTimeMillis();
+
         int argIndex = 0;
         while (argIndex < args.length) {
             Optional<CommandNode> next = current.getChild(args[argIndex]);
@@ -34,32 +39,48 @@ public class CommandExecutor {
             current = next.get();
             argIndex++;
         }
+        context.setNode(current);
 
-        CommandState state = getPreProcessState(actor, current, null);
+        CommandState state = getPreProcessState(actor, current);
         if (state.isError()) {
+            context.setState(state);
             state.send(actor);
             return;
         }
 
         if (!current.hasExecutor()) {
-            CommandState.syntaxError(current.getFullSyntax()).send(actor);
+            CommandState syntaxError = CommandState.syntaxError(current.getFullSyntax());
+            context.setState(syntaxError);
+            syntaxError.send(actor);
             return;
         }
 
         String[] remainingArgs = Arrays.copyOfRange(args, argIndex, args.length);
-        invokeNode(actor, current, remainingArgs);
+        try {
+            invokeNode(start, actor, current, remainingArgs, context);
+        } finally {
+            if (context.getState() != CommandState.PENDING) {
+                commandManager.getAuditLog().record(context, System.currentTimeMillis() - start);
+            }
+        }
     }
 
-    private void invokeNode(CommandActor actor, CommandNode node, String[] rawArgs) {
-        CommandState bestError = null;
+    private void invokeNode(long start, CommandActor actor, CommandNode node, String[] rawArgs, CommandExecutionContext context) {
+        CommandState bestError =  getPreProcessState(actor, node);
         int bestMatchedArgs = -1;
 
+        if (bestError.isError()) {
+            context.setState(bestError);
+            bestError.send(actor);
+            return;
+        }
+
+        bestError = null;
+
         for (CommandMethod exec : node.getCommandMethods()) {
-            CommandState methodState = getPreProcessState(actor, node, exec);
+            CommandState methodState = getMethodPreProcessState(actor, node, exec);
             if (methodState.isError()) {
-                if (bestError == null) {
-                    bestError = methodState;
-                }
+                if (bestError == null) bestError = methodState;
                 continue;
             }
 
@@ -74,6 +95,11 @@ public class CommandExecutor {
                 continue;
             }
 
+            context.setCommandMethod(exec);
+            context.setAuditForced(false);
+
+            final int[] matchedInThisMethod = {0};
+
             ReflectionMethod method = exec.getMethod();
             Parameter[] parameters = method.getParameters();
             Object[] invokeParams = new Object[parameters.length];
@@ -84,7 +110,6 @@ public class CommandExecutor {
                 paramCursor = 1;
             }
 
-            int matchedInThisMethod = 0;
             try {
                 for (int i = 0; i < expectedArgs.size(); i++) {
                     CommandArg cmdArg = expectedArgs.get(i);
@@ -105,50 +130,103 @@ public class CommandExecutor {
                     }
 
                     invokeParams[targetIndex] = resolver.resolve(actor, input);
-                    matchedInThisMethod++;
+                    matchedInThisMethod[0]++;
+                }
+
+                exec.getProcessors().forEach(cp -> cp.preRun(context));
+
+                if (context.isAsync()) {
+                    //TODO: EXECUTE ASYNC
+                    Object result = method.invoke(invokeParams);
+                    CommandState state = (result instanceof CommandState) ? (CommandState) result : CommandState.FINE;
+                    if (state != CommandState.FINE) state.send(actor);
+                    context.setState(state);
+                    commandManager.getAuditLog().record(context, System.currentTimeMillis() - start);
+                    exec.getProcessors().forEach(cp -> cp.postRun(context, state));
+
+                    context.setState(CommandState.PENDING);
+                    return;
                 }
 
                 Object result = method.invoke(invokeParams);
-                if (result instanceof CommandState) ((CommandState) result).send(actor);
+                CommandState state = (result instanceof CommandState) ? (CommandState) result : CommandState.FINE;
 
+                if (state != CommandState.FINE) state.send(actor);
+                context.setState(state);
+                exec.getProcessors().forEach(cp -> cp.postRun(context, state));
                 return;
-
             } catch (ArgumentParseException e) {
-                if (matchedInThisMethod > bestMatchedArgs) {
-                    bestMatchedArgs = matchedInThisMethod;
+                context.setState(e.getCommandState());
+                if (matchedInThisMethod[0] > bestMatchedArgs) {
+                    bestMatchedArgs = matchedInThisMethod[0];
                     bestError = e.getCommandState();
                 }
             } catch (Exception e) {
+                context.setState(CommandState.ERROR);
                 CommandState.ERROR.send(actor);
                 throw new RuntimeException(e);
             }
         }
 
-        if (bestError == null) {
-            CommandState.syntaxError(node.getFullSyntax()).send(actor);
-            return;
+        CommandState terminal = bestError != null ? bestError : CommandState.syntaxError(node.getFullSyntax());
+        context.setState(terminal);
+        terminal.send(actor);
+        if (context.getCommandMethod() != null) {
+            context.getCommandMethod().getProcessors().forEach(cp -> cp.postRun(context, terminal));
         }
 
-        bestError.send(actor);
     }
 
-    public CommandState getPreProcessState(CommandActor actor, CommandNode node, CommandMethod method) {
+    public boolean canBeSuggested(CommandActor actor, CommandNode node) {
+        if (node.getPermission() != null && !node.getPermission().isEmpty()
+                && !actor.hasPermission(node.getPermission())) {
+            return false;
+        }
+
+        for (CommandCondition condition : commandManager.getGlobalConditions()) {
+            CommandState state = condition.preProcessState(actor, node, null);
+            if (state.isError()) return false;
+        }
+
+        for (CommandCondition condition : node.getConditions()) {
+            CommandState state = condition.preProcessState(actor, node, null);
+            if (state.isError()) return false;
+        }
+
+        if (node.getCommandMethods().isEmpty()) return true;
+
+        return node.getCommandMethods().stream().noneMatch(cm -> getMethodPreProcessState(actor, node, cm).isError());
+    }
+
+    public CommandState getPreProcessState(CommandActor actor, CommandNode node) {
         if (node.getPermission() != null && !node.getPermission().isEmpty()
                 && !actor.hasPermission(node.getPermission())) {
             return CommandState.NO_PERMISSION;
         }
 
         for (CommandCondition condition : commandManager.getGlobalConditions()) {
-            CommandState state = condition.preProcessState(actor, node, method);
+            CommandState state = condition.preProcessState(actor, node, null);
             if (state.isError()) {
                 return state;
             }
         }
 
         for (CommandCondition condition : node.getConditions()) {
-            CommandState state = condition.preProcessState(actor, node, method);
+            CommandState state = condition.preProcessState(actor, node, null);
             if (state.isError()) {
                 return state;
+            }
+        }
+
+        return CommandState.FINE;
+    }
+
+    public CommandState getMethodPreProcessState(CommandActor actor, CommandNode node, CommandMethod method) {
+
+        if (method != null) {
+            for (CommandCondition condition : method.getConditions()) {
+                CommandState state = condition.preProcessState(actor, node, method);
+                if (state.isError()) return state;
             }
         }
 

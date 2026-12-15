@@ -2,6 +2,7 @@ package com.xg7plugins.spigot.actor;
 
 import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.text.Text;
+import com.xg7plugins.spigot.platform.BukkitPlatformAdapter;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import org.bukkit.command.CommandSender;
@@ -25,6 +26,16 @@ public class BukkitCommandActor implements CommandActor {
     @Override
     public void sendMessage(Text text) {
         handle.sendMessage(text.getText());
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public <T> T getHandle() {
+        return (T) handle;
+    }
+
+    public static BukkitCommandActor of(CommandSender sender) {
+        return (BukkitCommandActor) BukkitPlatformAdapter.wrapSender(sender);
     }
 
 }

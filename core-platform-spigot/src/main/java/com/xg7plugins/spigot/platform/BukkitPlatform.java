@@ -8,6 +8,7 @@ import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.actor.PlatformPlayer;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
+import com.xg7plugins.api.text.Text;
 import com.xg7plugins.api.text.TextProvider;
 import com.xg7plugins.api.text.processor.impl.ActorProcessor;
 import com.xg7plugins.api.text.processor.impl.CommandTextProcessor;
@@ -19,6 +20,7 @@ import com.xg7plugins.api.text.sender.impl.TitleSender;
 import com.xg7plugins.spigot.actor.BukkitCommandActor;
 import com.xg7plugins.spigot.actor.BukkitOfflinePlatformPlayer;
 import com.xg7plugins.spigot.actor.BukkitPlayerRegistry;
+import com.xg7plugins.spigot.command.BukkitCommandRegistrar;
 import com.xg7plugins.spigot.event.BukkitEventBus;
 import com.xg7plugins.spigot.event.conditions.PermissionCondition;
 import com.xg7plugins.spigot.event.listener.BukkitConnectionListener;
@@ -47,6 +49,7 @@ public class BukkitPlatform implements Platform {
     private final BukkitPlatformAdapter platformAdapter = new BukkitPlatformAdapter();
     private final BukkitPlayerRegistry playerRegistry = new BukkitPlayerRegistry(this);
     private final TextProvider textProvider = new TextProvider(this);
+    private final BukkitCommandRegistrar commandRegistrar = new BukkitCommandRegistrar();
 
     @Override
     public PlatformType getPlatformType() {
@@ -54,8 +57,21 @@ public class BukkitPlatform implements Platform {
     }
 
     @Override
-    public void registerPlatformCommand(Plugin plugin, CommandNode root) {
+    public void onPluginDisable(Plugin plugin) {
+        commandRegistrar.unregisterAll(plugin);
+    }
 
+    @Override
+    public void broadcastMessage(Text text, boolean processActor) {
+        if (text == null) return;
+        if (!processActor) {
+            Bukkit.broadcastMessage(text.processFor(core.getHost()).getText());
+            return;
+        }
+
+        getOnlinePlayers().forEach(p -> text.processFor(core.getHost(), p).send(p));
+
+        text.processFor(core.getHost(), consoleActor).send(consoleActor);
     }
 
     @Override

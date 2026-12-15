@@ -1,13 +1,13 @@
 package com.xg7plugins.api.command.node;
 
 import com.xg7plugins.api.command.condition.CommandCondition;
+import com.xg7plugins.api.command.processor.CommandProcessor;
 import com.xg7plugins.api.utils.reflection.ReflectionClass;
 import com.xg7plugins.api.utils.reflection.ReflectionMethod;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 @Data
 @AllArgsConstructor
@@ -18,6 +18,9 @@ public class CommandMethod {
 
     private final List<CommandCondition> conditions = new ArrayList<>();
     private final List<CommandArg> args = new ArrayList<>();
+    private final List<CommandProcessor> processors = new ArrayList<>();
+    private final Map<String, Object> metadataMap = new HashMap<>();
+
     private String rawSyntax;
 
     public void addCondition(CommandCondition condition) {
@@ -41,6 +44,14 @@ public class CommandMethod {
             }
         }
         return score;
+    }
+
+    public void setMetadata(String key, Object value) {
+        metadataMap.put(key, value);
+    }
+
+    public <T> Optional<T> getMetadata(String key) {
+        return Optional.of( (T) metadataMap.get(key));
     }
 
 }

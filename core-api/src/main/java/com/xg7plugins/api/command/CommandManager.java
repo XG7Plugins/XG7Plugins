@@ -5,11 +5,13 @@ import com.xg7plugins.api.actor.OfflinePlatformPlayer;
 import com.xg7plugins.api.actor.PlatformPlayer;
 import com.xg7plugins.api.command.argument.ArgumentResolver;
 import com.xg7plugins.api.command.argument.impl.*;
+import com.xg7plugins.api.command.audit.CommandAuditLog;
 import com.xg7plugins.api.command.completer.CommandTabCompleter;
 import com.xg7plugins.api.command.completer.SuggestionProcessor;
 import com.xg7plugins.api.command.condition.CommandCondition;
 import com.xg7plugins.api.command.help.HelpSender;
 import com.xg7plugins.api.command.node.*;
+import com.xg7plugins.api.command.processor.CommandProcessor;
 import com.xg7plugins.api.plugin.Plugin;
 import com.xg7plugins.api.utils.Parser;
 import com.xg7plugins.api.utils.time.Time;
@@ -34,8 +36,11 @@ public class CommandManager {
     private final Map<Class<? extends CommandCondition>, CommandCondition> commandConditions = new HashMap<>();
     private final List<CommandCondition> globalConditions = new ArrayList<>();
     private final Map<Class<? extends CommandRegistrationHook>, CommandRegistrationHook> registrationHooks = new HashMap<>();
+    private final Map<Class<? extends CommandProcessor>, CommandProcessor> executionProcessors = new HashMap<>();
     private final Map<String, Function<CommandActor, Collection<String>>> suggestionProviders = new HashMap<>();
     private final List<SuggestionProcessor> suggestionProcessors = new ArrayList<>();
+
+    private final CommandAuditLog auditLog = new CommandAuditLog(this);
 
     private final CommandTreeBuilder treeBuilder = new CommandTreeBuilder();
     private final CommandTabCompleter tabCompleter = new CommandTabCompleter(this);
@@ -92,15 +97,28 @@ public class CommandManager {
         registrationHooks.put(processor.getClass(), processor);
     }
 
-    public void register(Command command) {
-        CommandNode root = treeBuilder.build(plugin, command, commandConditions, globalConditions, registrationHooks);
-        if (root == null) return;
+    public boolean register(Command command) {
+        CommandNode root = treeBuilder.build(plugin, command, commandConditions, globalConditions, registrationHooks, executionProcessors);
+        if (root == null) {
+            plugin.getPluginLogger().info("commands",
+                    "Command §e" + command.getClass().getSimpleName() + " §7was not built (skipped by builder).");
+            return false;
+        }
 
         rootCommands.put(root.getId(), root);
+        for (String alias : root.getAliases()) {
+            rootCommands.put(alias.toLowerCase(), root);
+        }
 
         if (mainCommandNode != null) mainCommandNode.attachRoot(root);
 
-        plugin.getPlatform().registerPlatformCommand(plugin, root);
+        plugin.getPluginLogger().info("commands", "Built command tree §b/" + root.getId()
+                + " §8(§a" + root.getCommandMethods().size() + " executors§8, §a"
+                + root.getPrimaryChildren().size() + " subcommands§8"
+                + (root.getAliases().isEmpty() ? "" : ", aliases=" + root.getAliases()) + ")");
+
+        plugin.getPlatform().getCommandRegistrar().register(plugin, root);
+        return true;
     }
 
     public void registerSuggestionProvider(String key, Supplier<Collection<String>> provider) {
@@ -125,7 +143,8 @@ public class CommandManager {
                 plugin.description().mainCommandAliases(),
                 commandConditions,
                 globalConditions,
-                registrationHooks
+                registrationHooks,
+                executionProcessors
         );
 
 
@@ -136,7 +155,7 @@ public class CommandManager {
         rootCommands.put(mainCommandNode.getId(), mainCommandNode);
         for (String alias : mainCommandNode.getAliases()) rootCommands.put(alias.toLowerCase(), mainCommandNode);
 
-        plugin.getPlatform().registerPlatformCommand(plugin, mainCommandNode);
+        plugin.getPlatform().getCommandRegistrar().register(plugin, mainCommandNode);
     }
 
 }

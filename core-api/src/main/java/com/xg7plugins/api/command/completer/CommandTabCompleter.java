@@ -24,7 +24,7 @@ public class CommandTabCompleter {
 
         List<String> rootCandidates = commandManager.getRootCommands().values().stream()
                 .distinct()
-                .filter(node -> !commandManager.getCommandExecutor().getPreProcessState(actor, node, null).isError())
+                .filter(node -> commandManager.getCommandExecutor().canBeSuggested(actor, node))
                 .flatMap(node -> {
                     List<String> names = new ArrayList<>();
                     names.add(node.getId());
@@ -68,7 +68,7 @@ public class CommandTabCompleter {
         if (argIndex == args.length - 1) {
             List<String> subSuggestions = new ArrayList<>();
             for (CommandNode child : current.getPrimaryChildren()) {
-                if (!commandManager.getCommandExecutor().getPreProcessState(actor, child, null).isError()) {
+                if (!commandManager.getCommandExecutor().getPreProcessState(actor, child).isError()) {
                     subSuggestions.add(child.getId());
                 }
             }
@@ -77,12 +77,12 @@ public class CommandTabCompleter {
             candidates.addAll(subSuggestions);
         }
 
-        if (current.hasExecutor() && !commandManager.getCommandExecutor().getPreProcessState(actor, current, null).isError()) {
+        if (current.hasExecutor() && !commandManager.getCommandExecutor().getPreProcessState(actor, current).isError()) {
             int argPos = (args.length - 1) - argIndex;
 
             for (CommandMethod exec : current.getCommandMethods()) {
 
-                if (commandManager.getCommandExecutor().getPreProcessState(actor, current, exec).isError()) continue;
+                if (commandManager.getCommandExecutor().getMethodPreProcessState(actor, current, exec).isError()) continue;
 
 
                 List<CommandArg> methodArgs = exec.getArgs();

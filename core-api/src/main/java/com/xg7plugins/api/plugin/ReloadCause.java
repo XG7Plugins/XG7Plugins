@@ -25,7 +25,9 @@ public class ReloadCause {
     public static final ReloadCause DATABASE = new ReloadCause("database");
     public static final ReloadCause CONFIG = new ReloadCause("config");
     public static final ReloadCause EVENTS = new ReloadCause("events");
+    public static final ReloadCause COMMANDS = new ReloadCause("commands");
     public static final ReloadCause TASKS = new ReloadCause("tasks");
+    public static final ReloadCause MODULES = new ReloadCause("modules");
     public static final ReloadCause EXTENSIONS = new ReloadCause("extensions");
 
     private final String name;
@@ -96,10 +98,16 @@ public class ReloadCause {
                 return ReloadCause.EVENTS;
             case "TASKS":
                 return ReloadCause.TASKS;
+            case "COMMANDS":
+                return ReloadCause.COMMANDS;
             case "EXTENSIONS":
                 return ReloadCause.EXTENSIONS;
+            case "MODULES":
+                return ReloadCause.MODULES;
             default:
-                return customCauses.get(plugin.name()).stream().filter(cause -> cause.getName().equalsIgnoreCase(name)).findFirst().orElse(null);
+                List<ReloadCause> custom = customCauses.get(plugin.name());
+                if (custom == null) return null;
+                return custom.stream().filter(cause -> cause.getName().equalsIgnoreCase(name)).findFirst().orElse(null);
         }
     }
 }

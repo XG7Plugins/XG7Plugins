@@ -136,4 +136,19 @@ public class ReflectionObject {
         return new ReflectionMethod(this, objectClass.getMethod(name, parameterTypes));
     }
 
+    public List<ReflectionMethod> getMethods() {
+        List<ReflectionMethod> methods = new ArrayList<>();
+        Class<?> current = objectClass;
+
+        while (current != null && current != Object.class && current != Class.class) {
+            for (Method method : current.getDeclaredMethods()) {
+                if (method.isBridge() || method.isSynthetic()) continue;
+                methods.add(new ReflectionMethod(this.object, method));
+            }
+            current = current.getSuperclass();
+        }
+
+        return methods;
+    }
+
 }

@@ -24,6 +24,8 @@ public class CommandNode {
 
     private final List<CommandCondition> conditions = new ArrayList<>();
 
+    private final Map<String, Object> metadataMap = new HashMap<>();
+
     public CommandNode(String id, String description, String permission, ReflectionClass holderClass) {
         this.id = id.toLowerCase();
         this.description = description;
@@ -121,5 +123,28 @@ public class CommandNode {
                 ", children=" + children.keySet() +
                 ", methods=" + commandMethods +
                 '}';
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof CommandNode)) return false;
+        CommandNode that = (CommandNode) o;
+        return Objects.equals(getCommandPath(), that.getCommandPath())
+                && Objects.equals(description, that.description)
+                && Objects.equals(permission, that.permission);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(getCommandPath(), description, permission);
+    }
+
+    public void setMetadata(String key, Object value) {
+        metadataMap.put(key, value);
+    }
+
+    public <T> Optional<T> getMetadata(String key) {
+        return Optional.of( (T) metadataMap.get(key));
     }
 }

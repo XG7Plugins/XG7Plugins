@@ -23,7 +23,7 @@ public class CommandTextProcessor implements TextProcessor {
 
     @Override
     public String process(Plugin plugin, String text, CommandActor actor) {
-        if (text == null || !text.contains("[[xg7-cmd:")) {
+        if (text == null || !text.contains("[[cmd:")) {
             return text;
         }
 
@@ -35,13 +35,15 @@ public class CommandTextProcessor implements TextProcessor {
             String defaultMessage = matcher.group(2);
 
             String resolved = provider.resolve(plugin, actor, code);
-            if (resolved == null) resolved = defaultMessage != null ? defaultMessage : code;
+            if (resolved == null || resolved.isEmpty()) {
+                resolved = (defaultMessage != null && !defaultMessage.isEmpty()) ? defaultMessage : code;
+            }
 
 
             matcher.appendReplacement(result, Matcher.quoteReplacement(resolved));
         }
 
         matcher.appendTail(result);
-        return result.toString();
+        return (plugin != null ? plugin.getPrefix() : "") + result;
     }
 }

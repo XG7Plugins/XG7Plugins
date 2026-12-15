@@ -39,7 +39,7 @@ public class RegisteredHandler {
     }
 
     public void invoke(Object event) {
-        method.invoke(listener, event);
+        method.invoke(event);
     }
 
 

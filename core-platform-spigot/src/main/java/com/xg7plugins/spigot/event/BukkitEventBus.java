@@ -2,6 +2,7 @@ package com.xg7plugins.spigot.event;
 
 import com.xg7plugins.api.utils.reflection.ReflectionClass;
 import com.xg7plugins.api.utils.reflection.ReflectionMethod;
+import com.xg7plugins.api.utils.reflection.ReflectionObject;
 import org.jetbrains.annotations.NotNull;
 import com.xg7plugins.api.event.*;
 import com.xg7plugins.api.event.handlers.EventHandler;
@@ -50,7 +51,7 @@ public class BukkitEventBus implements EventBus {
         int registeredCount = 0;
         int skippedMethods = 0;
 
-        for (ReflectionMethod method : ReflectionClass.of(listener.getClass()).getMethods()) {
+        for (ReflectionMethod method : ReflectionObject.of(listener).getMethods()) {
             if (!method.hasAnnotation(EventHandler.class)) continue;
             if (method.getParameterCount() < 1) continue;
 

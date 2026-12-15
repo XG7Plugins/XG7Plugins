@@ -3,6 +3,7 @@ package com.xg7plugins;
 import com.xg7plugins.api.plugin.PluginDescription;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 
 public class SevenCoreDescription implements PluginDescription {
@@ -32,8 +33,8 @@ public class SevenCoreDescription implements PluginDescription {
     }
 
     @Override
-    public String[] mainCommandAliases() {
-        return new String[]{"core"};
+    public List<String> mainCommandAliases() {
+        return Collections.singletonList("core");
     }
 
     @Override

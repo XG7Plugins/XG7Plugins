@@ -13,7 +13,7 @@ public class ActorProcessor implements TextProcessor {
 
     @Override
     public String process(Plugin plugin, String text, CommandActor actor) {
-        if (text == null || text.isEmpty()) return text;
+        if (text == null || text.isEmpty() || actor == null) return text;
         if (!actor.isPlayer()) return text;
 
         PlatformPlayer player = actor.asPlayer();

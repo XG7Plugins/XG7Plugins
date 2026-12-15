@@ -2,10 +2,12 @@ package com.xg7plugins.spigot.actor;
 
 import com.xg7plugins.api.actor.PlatformPlayer;
 import com.xg7plugins.api.text.Text;
+import com.xg7plugins.spigot.platform.BukkitPlatformAdapter;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.chat.TextComponent;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.UUID;
@@ -69,5 +71,9 @@ public class BukkitPlatformPlayer implements PlatformPlayer {
     public boolean isBedrockPlayer() {
         //TODO: BEDROCK PLAYER VERIFICATION
         return false;
+    }
+
+    public static BukkitPlatformPlayer of(Player player) {
+        return (BukkitPlatformPlayer) BukkitPlatformAdapter.wrapPlayer(player);
     }
 }

@@ -1,10 +1,16 @@
 package com.xg7plugins.api.plugin;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.xg7plugins.api.command.Command;
+import com.xg7plugins.api.command.CommandManager;
+import com.xg7plugins.api.command.CoreMainCommand;
+import com.xg7plugins.api.command.MainCommand;
 import com.xg7plugins.api.event.Listener;
 import com.xg7plugins.api.platform.Platform;
 import com.xg7plugins.api.utils.PluginLogger;
@@ -54,6 +60,9 @@ public final class CorePlugin {
             platform.initialize(this);
         }
 
+        logger.info("load", "Setting up command manager...");
+        setupCommandManager(plugin);
+
         plugin.onPluginLoad();
 
         logger.info("load", "Loading platform hooks & metrics...");
@@ -73,6 +82,46 @@ public final class CorePlugin {
         logger.log("Plugin " + plugin.getPrefix() + " loaded in " + (System.currentTimeMillis() - msLoading) + "ms.");
     }
 
+    private void setupCommandManager(Plugin plugin) {
+        CommandManager commandManager = plugin.getCommandManager();
+        if (commandManager == null) return;
+
+        commandManager.registerDefaultArgumentResolvers();
+
+        commandManager.registerSuggestionProvider("reload_causes", actor -> {
+            List<String> causes = new ArrayList<>(Arrays.asList(
+                    ReloadCause.ALL.getName(),
+                    ReloadCause.DATABASE.getName(),
+                    ReloadCause.CONFIG.getName(),
+                    ReloadCause.EVENTS.getName(),
+                    ReloadCause.TASKS.getName(),
+                    ReloadCause.EXTENSIONS.getName()
+            ));
+
+            for (Plugin registered : plugins.values()) {
+                List<ReloadCause> custom = ReloadCause.getCausesOf(registered);
+                if (custom == null) continue;
+                for (ReloadCause cause : custom) {
+                    if (!causes.contains(cause.getName())) {
+                        causes.add(cause.getName());
+                    }
+                }
+            }
+
+            return causes;
+        });
+
+        if (commandManager.getMainCommandNode() == null
+                && plugin.description() != null
+                && plugin.description().mainCommandName() != null
+                && !plugin.description().mainCommandName().isEmpty()) {
+            MainCommand mainCommand = isHost(plugin)
+                    ? new CoreMainCommand(this)
+                    : new MainCommand(plugin);
+            commandManager.initMainCommand(mainCommand);
+        }
+    }
+
     public void enablePlugin(Plugin plugin) {
         long msEnabling = System.currentTimeMillis();
         PluginLogger logger = plugin.getPluginLogger();
@@ -88,12 +137,63 @@ public final class CorePlugin {
 
         logger.info("load", "Registering listeners...");
         platform.getEventBus().registerPluginListeners(plugin);
+
+        logger.info("load", "Registering commands...");
+        registerPluginCommands(plugin);
+
         platform.onPluginEnable(plugin);
 
         plugin.onPluginEnable();
         plugin.setPluginEnabled(true);
 
         logger.log("Plugin " + plugin.getPrefix() + " enabled in " + (System.currentTimeMillis() - msEnabling) + "ms.");
+    }
+
+    private void registerPluginCommands(Plugin plugin) {
+        CommandManager commandManager = plugin.getCommandManager();
+        if (commandManager == null) {
+            plugin.getPluginLogger().warn("commands", "No CommandManager found, skipping command registration.");
+            return;
+        }
+
+        List<Command> commands = plugin.loadCommands();
+        if (commands == null || commands.isEmpty()) {
+            plugin.getPluginLogger().info("commands", "No commands to register for §b" + plugin.name() + "§7.");
+            return;
+        }
+
+        int registered = 0;
+        int skipped = 0;
+
+        for (Command command : commands) {
+            if (command == null) {
+                skipped++;
+                continue;
+            }
+
+            if (!command.shouldRegister()) {
+                plugin.getPluginLogger().info("commands",
+                        "Skipped command §e" + command.getClass().getSimpleName() + " §7(shouldRegister=false).");
+                skipped++;
+                continue;
+            }
+
+            try {
+                if (commandManager.register(command)) {
+                    registered++;
+                } else {
+                    skipped++;
+                }
+            } catch (Exception e) {
+                plugin.getPluginLogger().severe(
+                        "Failed to register command §e" + command.getClass().getSimpleName(), e);
+                skipped++;
+            }
+        }
+
+        plugin.getPluginLogger().info("commands", "Registered §b" + registered + " §7command(s) for §b"
+                + plugin.name()
+                + (skipped > 0 ? " §8(§e" + skipped + " skipped§8)" : ""));
     }
 
     public void reloadPlugin(Plugin plugin, ReloadCause cause) {
