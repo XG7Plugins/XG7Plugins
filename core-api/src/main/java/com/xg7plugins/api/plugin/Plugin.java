@@ -2,6 +2,7 @@ package com.xg7plugins.api.plugin;
 
 import com.xg7plugins.api.command.Command;
 import com.xg7plugins.api.command.CommandManager;
+import com.xg7plugins.api.module.Module;
 import com.xg7plugins.api.platform.Platform;
 import com.xg7plugins.api.event.Listener;
 import com.xg7plugins.api.scheduler.ScheduledTask;
@@ -14,8 +15,8 @@ import java.util.Set;
 
 public interface Plugin {
 
-    String name();
-    PluginDescription description();
+    String id();
+    PluginMetadata getMetadata();
 
     Platform getPlatform();
     File getDataFolder();
@@ -41,7 +42,7 @@ public interface Plugin {
     }
 
     default String getPrefix() {
-        return description().defaultPrefix();
+        return getMetadata().defaultPrefix();
     }
 
     default <T> T getHandle(Class<T> type) {
@@ -55,6 +56,14 @@ public interface Plugin {
     default Set<ScheduledTask> getScheduledTasks() {
         if (!CorePlugin.isInitialized()) return Collections.emptySet();
         return CorePlugin.get().getTaskManager().getScheduledTasks(this);
+    }
+
+    default Set<Module> getRequiredModules() throws ClassNotFoundException {
+        return Collections.emptySet();
+    }
+
+    default Set<Module> getSoftModules() {
+        return Collections.emptySet();
     }
 
     default boolean isCore() {

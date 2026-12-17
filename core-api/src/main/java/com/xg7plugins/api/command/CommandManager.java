@@ -137,10 +137,10 @@ public class CommandManager {
         this.mainCommandNode = treeBuilder.buildDynamic(
                 plugin,
                 mainCommand,
-                plugin.description().mainCommandName(),
-                "Main command of " + plugin.name(),
+                plugin.getMetadata().mainCommandName(),
+                "Main command of " + plugin.id(),
                 "",
-                plugin.description().mainCommandAliases(),
+                plugin.getMetadata().mainCommandAliases(),
                 commandConditions,
                 globalConditions,
                 registrationHooks,

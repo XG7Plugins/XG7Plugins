@@ -18,12 +18,12 @@ import java.util.Objects;
 public class ReloadCause {
 
     //Custom causes registered by plugins
+    @Getter
+    private static final List<ReloadCause> globalCauses = new ArrayList<>();
     private static final HashMap<String, List<ReloadCause>> customCauses = new HashMap<>();
 
     //Predefined reload causes
     public static final ReloadCause ALL = new ReloadCause("all");
-    public static final ReloadCause DATABASE = new ReloadCause("database");
-    public static final ReloadCause CONFIG = new ReloadCause("config");
     public static final ReloadCause EVENTS = new ReloadCause("events");
     public static final ReloadCause COMMANDS = new ReloadCause("commands");
     public static final ReloadCause TASKS = new ReloadCause("tasks");
@@ -55,8 +55,8 @@ public class ReloadCause {
      * @param cause The custom reload cause to register
      */
     public static void registerCause(Plugin plugin, ReloadCause cause) {
-        customCauses.putIfAbsent(plugin.name(), new ArrayList<>());
-        customCauses.get(plugin.name()).add(cause);
+        customCauses.putIfAbsent(plugin.id(), new ArrayList<>());
+        customCauses.get(plugin.id()).add(cause);
     }
 
     /**
@@ -66,7 +66,7 @@ public class ReloadCause {
      * @return True if the custom cause exists, false otherwise
      */
     public static boolean containsCause(Plugin plugin, String name) {
-        return customCauses.containsKey(plugin.name()) && customCauses.get(plugin.name()).stream().anyMatch(cause -> cause.getName().toUpperCase().equals(name.toUpperCase()));
+        return customCauses.containsKey(plugin.id()) && customCauses.get(plugin.id()).stream().anyMatch(cause -> cause.getName().equalsIgnoreCase(name));
     }
 
     /**
@@ -75,7 +75,15 @@ public class ReloadCause {
      * @return A list of custom reload causes for the plugin, or null if none exist
      */
     public static List<ReloadCause> getCausesOf(Plugin plugin) {
-        return customCauses.get(plugin.name());
+        return customCauses.get(plugin.id());
+    }
+
+    public static void registerGlobalCause(ReloadCause cause) {
+        globalCauses.add(cause);
+    }
+
+    public static boolean containsGlobalCause(String name) {
+        return globalCauses.stream().anyMatch(c -> c.getName().equalsIgnoreCase(name));
     }
 
     /**
@@ -90,10 +98,6 @@ public class ReloadCause {
         switch (name.toUpperCase()) {
             case "ALL":
                 return ReloadCause.ALL;
-            case "DATABASE":
-                return ReloadCause.DATABASE;
-            case "CONFIG":
-                return ReloadCause.CONFIG;
             case "EVENTS":
                 return ReloadCause.EVENTS;
             case "TASKS":
@@ -105,10 +109,30 @@ public class ReloadCause {
             case "MODULES":
                 return ReloadCause.MODULES;
             default:
-                List<ReloadCause> custom = customCauses.get(plugin.name());
+                List<ReloadCause> custom = customCauses.get(plugin.id());
                 if (custom == null) return null;
                 return custom.stream().filter(cause -> cause.getName().equalsIgnoreCase(name)).findFirst().orElse(null);
         }
     }
+
+    public static ReloadCause of(String name) {
+        switch (name.toUpperCase()) {
+            case "ALL":
+                return ReloadCause.ALL;
+            case "EVENTS":
+                return ReloadCause.EVENTS;
+            case "TASKS":
+                return ReloadCause.TASKS;
+            case "COMMANDS":
+                return ReloadCause.COMMANDS;
+            case "EXTENSIONS":
+                return ReloadCause.EXTENSIONS;
+            case "MODULES":
+                return ReloadCause.MODULES;
+            default:
+                return globalCauses.stream().filter(cause -> cause.getName().equalsIgnoreCase(name)).findFirst().orElse(null);
+        }
+    }
+
 }
 

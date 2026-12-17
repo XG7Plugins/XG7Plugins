@@ -33,13 +33,13 @@ public class MainCommand implements Command {
             return CommandState.FINE;
         }
 
-        CommandNode rootNode = plugin.getCommandManager().getRootCommands().get(plugin.description().mainCommandName().toLowerCase());
+        CommandNode rootNode = plugin.getCommandManager().getRootCommands().get(plugin.getMetadata().mainCommandName().toLowerCase());
         return helpSender.sendHelp(actor, rootNode, query);
     }
 
     @SubcommandInfo(value = "reload [cause]")
     public CommandState onReload(CommandActor actor, @SuggestFrom("reload_causes") String rawCause) {
-        if (!actor.hasPermission(CorePlugin.get().getHost().name().toLowerCase() + ".command.reload") || !actor.hasPermission(plugin.name().toLowerCase() + ".command.reload")) {
+        if (!actor.hasPermission(CorePlugin.get().getHost().id().toLowerCase() + ".command.reload") || !actor.hasPermission(plugin.id().toLowerCase() + ".command.reload")) {
             return CommandState.NO_PERMISSION;
         }
 
@@ -55,7 +55,7 @@ public class MainCommand implements Command {
 
     @SubcommandInfo(value = "audit [action]", description = "Shows or toggles the command audit log")
     public CommandState onAudit(CommandActor actor, @Suggestions({"on", "off", "clear"}) String action) {
-        if (!actor.hasPermission(plugin.name().toLowerCase() + ".command.audit")) {
+        if (!actor.hasPermission(plugin.id().toLowerCase() + ".command.audit")) {
             return CommandState.NO_PERMISSION;
         }
 
@@ -79,7 +79,7 @@ public class MainCommand implements Command {
                     return CommandState.FINE;
                 default:
                     return CommandState.syntaxError(
-                            "/" + plugin.description().mainCommandName() + " audit [on|off|clear]");
+                            "/" + plugin.getMetadata().mainCommandName() + " audit [on|off|clear]");
             }
         }
 

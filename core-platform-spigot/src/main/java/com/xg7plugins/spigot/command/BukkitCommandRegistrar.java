@@ -9,7 +9,6 @@ import lombok.Getter;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandMap;
 import org.bukkit.command.PluginCommand;
-import org.bukkit.command.SimpleCommandMap;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.lang.reflect.Field;
@@ -56,7 +55,7 @@ public class BukkitCommandRegistrar implements CommandRegistrar {
 
         command.setAliases(resolveAliases(plugin, root));
 
-        String fallbackPrefix = plugin.name().toLowerCase();
+        String fallbackPrefix = plugin.id().toLowerCase();
         boolean registered = map.register(fallbackPrefix, command);
 
         registeredCommands
@@ -103,7 +102,7 @@ public class BukkitCommandRegistrar implements CommandRegistrar {
         }
 
         plugin.getPluginLogger().info("commands",
-                "Unregistered " + commands.size() + " Bukkit command(s) for " + plugin.name());
+                "Unregistered " + commands.size() + " Bukkit command(s) for " + plugin.id());
     }
 
     private void unregisterFromBukkit(CommandMap map, PluginCommand command) {

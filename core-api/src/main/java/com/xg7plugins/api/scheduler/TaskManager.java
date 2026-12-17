@@ -3,6 +3,7 @@ package com.xg7plugins.api.scheduler;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
 import com.xg7plugins.api.utils.Parser;
+import com.xg7plugins.api.utils.PluginKey;
 import com.xg7plugins.api.utils.reflection.ReflectionClass;
 import com.xg7plugins.api.utils.reflection.ReflectionMethod;
 import com.xg7plugins.api.utils.time.Time;
@@ -15,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.*;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 @Getter
 public class TaskManager {
@@ -25,8 +27,8 @@ public class TaskManager {
     private final Map<String, ExecutorService> executors = new ConcurrentHashMap<>();
     private final ScheduledExecutorService defaultScheduledExecutor;
 
-    private final Map<String, Set<ScheduledTask>> activeTasksByPlugin = new ConcurrentHashMap<>();
-    private final Map<String, RegisteredTimerTask> timerTasks = new ConcurrentHashMap<>();
+    private final Map<PluginKey, ScheduledTask> activeTasks = new ConcurrentHashMap<>();
+    private final Map<PluginKey, RegisteredTimerTask> timerTasks = new ConcurrentHashMap<>();
 
     public TaskManager(PlatformScheduler platformScheduler, int corePoolSize) {
         this.platformScheduler = platformScheduler;
@@ -105,7 +107,7 @@ public class TaskManager {
             try {
                 runnable.run();
             } catch (Throwable t) {
-                t.printStackTrace();
+                CorePlugin.get().getPluginLogger().severe("Task failed to execute!", t);
             }
         });
     }
@@ -129,7 +131,7 @@ public class TaskManager {
                 try {
                     if (!handle.isCancelled()) runnable.run();
                 } catch (Throwable t) {
-                    t.printStackTrace();
+                    plugin.getPluginLogger().severe("Task failed to execute!", t);
                 } finally {
                     handle.markCompleted();
                 }
@@ -156,7 +158,7 @@ public class TaskManager {
                 try {
                     if (!handle.isCancelled()) task.accept(handle);
                 } catch (Throwable t) {
-                    t.printStackTrace();
+                    plugin.getPluginLogger().severe("Task failed to execute!", t);
                 }
             });
         }, delayMs, periodMs, TimeUnit.MILLISECONDS);
@@ -224,16 +226,15 @@ public class TaskManager {
     }
 
     private void registerTimerDefinition(Plugin plugin, Scheduled meta, Runnable action) {
-        String key = buildTimerKey(plugin, meta.id());
         RegisteredTimerTask entry = new RegisteredTimerTask(plugin, meta, action);
-        timerTasks.put(key, entry);
+        timerTasks.put(PluginKey.of(plugin, meta.id()), entry);
 
         if (meta.autoStart()) startTimerTask(plugin, meta.id());
 
     }
 
     public void startTimerTask(Plugin plugin, String id) {
-        RegisteredTimerTask entry = timerTasks.get(buildTimerKey(plugin, id));
+        RegisteredTimerTask entry = timerTasks.get(PluginKey.of(plugin, id));
         if (entry == null || entry.isRunning()) return;
 
         Scheduled meta = entry.meta;
@@ -270,7 +271,7 @@ public class TaskManager {
     }
 
     public void cancelTimerTask(Plugin plugin, String id) {
-        RegisteredTimerTask entry = timerTasks.get(buildTimerKey(plugin, id));
+        RegisteredTimerTask entry = timerTasks.get(PluginKey.of(plugin, id));
         if (entry != null && entry.handle != null) {
             entry.handle.cancel();
             entry.handle = null;
@@ -278,9 +279,8 @@ public class TaskManager {
     }
 
     public void reloadTimerTasks(Plugin plugin) {
-        String prefix = plugin.name().toLowerCase() + ":";
         timerTasks.forEach((key, entry) -> {
-            if (!key.startsWith(prefix)) return;
+            if (!key.isSamePlugin(plugin)) return;
             if (entry.handle != null) {
                 entry.handle.cancel();
                 entry.handle = null;
@@ -293,17 +293,21 @@ public class TaskManager {
 
     public void cancelAll(Plugin plugin) {
         if (plugin == null) return;
-        String pluginKey = plugin.name().toLowerCase();
 
         timerTasks.forEach((key, entry) -> {
-            if (key.startsWith(pluginKey + ":") && entry.handle != null) {
+            if (key.isSamePlugin(plugin) && entry.handle != null) {
                 entry.handle.cancel();
                 entry.handle = null;
             }
         });
 
-        Set<ScheduledTask> tasks = activeTasksByPlugin.remove(pluginKey);
-        if (tasks != null) tasks.forEach(ScheduledTask::cancel);
+        activeTasks.entrySet().removeIf(entry -> {
+            if (entry.getKey().isSamePlugin(plugin)) {
+                entry.getValue().cancel();
+                return true;
+            }
+            return false;
+        });
     }
 
     public void shutdown() {
@@ -312,8 +316,8 @@ public class TaskManager {
         });
         timerTasks.clear();
 
-        activeTasksByPlugin.values().forEach(set -> set.forEach(ScheduledTask::cancel));
-        activeTasksByPlugin.clear();
+        activeTasks.values().forEach(ScheduledTask::cancel);
+        activeTasks.clear();
 
         defaultScheduledExecutor.shutdown();
         executors.values().forEach(ExecutorService::shutdown);
@@ -322,20 +326,17 @@ public class TaskManager {
 
     private ScheduledTask track(Plugin plugin, ScheduledTask task) {
         if (plugin != null && task != null) {
-            activeTasksByPlugin
-                    .computeIfAbsent(plugin.name().toLowerCase(), k -> ConcurrentHashMap.newKeySet())
-                    .add(task);
+            activeTasks.put(PluginKey.of(plugin, task.getId()), task);
         }
         return task;
     }
 
     public Set<ScheduledTask> getScheduledTasks(Plugin plugin) {
         if (plugin == null) return Collections.emptySet();
-        return activeTasksByPlugin.getOrDefault(plugin.name().toLowerCase(), Collections.emptySet());
-    }
-
-    private String buildTimerKey(Plugin plugin, String id) {
-        return plugin.name().toLowerCase() + ":" + id.toLowerCase();
+        return activeTasks.entrySet().stream()
+                .filter((e) -> e.getKey().isSamePlugin(plugin))
+                .map(Map.Entry::getValue)
+                .collect(Collectors.toSet());
     }
 
     private static class RegisteredTimerTask {

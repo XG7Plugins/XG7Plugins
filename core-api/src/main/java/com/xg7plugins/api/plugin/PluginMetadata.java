@@ -5,7 +5,7 @@ import lombok.Value;
 import java.util.List;
 import java.util.Set;
 
-public interface PluginDescription {
+public interface PluginMetadata {
 
     String name();
     String defaultPrefix();
@@ -32,4 +32,5 @@ public interface PluginDescription {
         String uuid;
         String name;
     }
+
 }

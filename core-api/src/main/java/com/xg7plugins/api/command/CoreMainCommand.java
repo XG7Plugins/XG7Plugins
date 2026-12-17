@@ -19,7 +19,7 @@ public class CoreMainCommand extends MainCommand {
     @SubcommandInfo(value = "reload <plugin> [cause]")
     public CommandState onReload(CommandActor actor, Plugin plugin, @SuggestFrom("reload_causes") String rawCause) {
 
-        if (!actor.hasPermission(corePlugin.getHost().name().toLowerCase() + ".command.reload") || !actor.hasPermission(plugin.name().toLowerCase() + ".command.reload")) {
+        if (!actor.hasPermission(corePlugin.getHost().id().toLowerCase() + ".command.reload") || !actor.hasPermission(plugin.id().toLowerCase() + ".command.reload")) {
             return CommandState.NO_PERMISSION;
         }
 

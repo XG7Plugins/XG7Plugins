@@ -1,25 +1,24 @@
 package com.xg7plugins.api.plugin;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 import com.xg7plugins.api.command.Command;
 import com.xg7plugins.api.command.CommandManager;
 import com.xg7plugins.api.command.CoreMainCommand;
 import com.xg7plugins.api.command.MainCommand;
-import com.xg7plugins.api.event.Listener;
+import com.xg7plugins.api.module.Module;
+import com.xg7plugins.api.module.ModuleManager;
+import com.xg7plugins.api.module.ModuleNotFoundException;
 import com.xg7plugins.api.platform.Platform;
 import com.xg7plugins.api.scheduler.TaskManager;
 import com.xg7plugins.api.utils.PluginLogger;
-import lombok.AccessLevel;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 
-@AllArgsConstructor(access = AccessLevel.PRIVATE)
 @Getter
 public class CorePlugin {
 
@@ -32,16 +31,23 @@ public class CorePlugin {
     private final Plugin host;
 
     private final TaskManager taskManager;
+    private final ModuleManager moduleManager = new ModuleManager(this);
+
+    private CorePlugin(Platform platform, Plugin host) {
+        this.platform = platform;
+        this.host = host;
+        this.taskManager = new TaskManager(platform.getScheduler(), Math.max(1, Runtime.getRuntime().availableProcessors()));
+    }
 
     public PluginLogger getPluginLogger() {
         return host.getPluginLogger();
     }
 
     public void registerPlugin(Plugin plugin) {
-        plugins.put(plugin.name(), plugin);
+        plugins.put(plugin.id(), plugin);
     }
     public void unregisterPlugin(Plugin plugin) {
-        plugins.remove(plugin.name());
+        plugins.remove(plugin.id());
     }
     public Plugin getPlugin(String name) {
         return plugins.get(name);
@@ -56,7 +62,7 @@ public class CorePlugin {
         registerPlugin(plugin);
 
         PluginLogger logger = plugin.getPluginLogger();
-        logger.log("Loading plugin " + plugin.name() + "...");
+        logger.log("Loading plugin " + plugin.id() + "...");
 
         if (isHost(plugin)) {
             logger.log("Loading platform...");
@@ -74,7 +80,7 @@ public class CorePlugin {
         if (!plugin.getCustomReloadCauses().isEmpty()) {
             logger.info("load", "Registering custom reload causes...");
             for (ReloadCause cause : plugin.getCustomReloadCauses()) {
-                logger.info("load", "Registering reload cause: " + cause.getName() + " for plugin: " + plugin.name());
+                logger.info("load", "Registering reload cause: " + cause.getName() + " for plugin: " + plugin.id());
                 ReloadCause.registerCause(plugin, cause);
             }
         }
@@ -94,30 +100,26 @@ public class CorePlugin {
         commandManager.registerSuggestionProvider("reload_causes", actor -> {
             List<String> causes = new ArrayList<>(Arrays.asList(
                     ReloadCause.ALL.getName(),
-                    ReloadCause.DATABASE.getName(),
-                    ReloadCause.CONFIG.getName(),
                     ReloadCause.EVENTS.getName(),
                     ReloadCause.TASKS.getName(),
                     ReloadCause.EXTENSIONS.getName()
             ));
 
-            for (Plugin registered : plugins.values()) {
-                List<ReloadCause> custom = ReloadCause.getCausesOf(registered);
-                if (custom == null) continue;
-                for (ReloadCause cause : custom) {
-                    if (!causes.contains(cause.getName())) {
-                        causes.add(cause.getName());
-                    }
-                }
-            }
+            causes.addAll(ReloadCause.getGlobalCauses().stream().map(ReloadCause::getName).collect(Collectors.toList()));
+
+            List<ReloadCause> custom = ReloadCause.getCausesOf(plugin);
+
+            if (custom == null) return causes;
+
+            causes.addAll(custom.stream().map(ReloadCause::getName).collect(Collectors.toList()));
 
             return causes;
         });
 
         if (commandManager.getMainCommandNode() == null
-                && plugin.description() != null
-                && plugin.description().mainCommandName() != null
-                && !plugin.description().mainCommandName().isEmpty()) {
+                && plugin.getMetadata() != null
+                && plugin.getMetadata().mainCommandName() != null
+                && !plugin.getMetadata().mainCommandName().isEmpty()) {
             MainCommand mainCommand = isHost(plugin)
                     ? new CoreMainCommand(this)
                     : new MainCommand(plugin);
@@ -133,10 +135,39 @@ public class CorePlugin {
 
         if (isHost(plugin)) {
             logger.log("Enabling platform...");
+
+            logger.log("Loading platform modules...");
+
+            try {
+                moduleManager.registerModules(platform.requiredModules().toArray(new Module[0]));
+            } catch (ClassNotFoundException e) {
+                logger.severe("REQUIRED PLATFORM MODULE NOT LOADED OR NOT FOUND IN PLUGIN'S JAR, disabling the entire plugin ecosystem...", e);
+                List<Plugin> registered = new ArrayList<>(plugins.values());
+                registered.forEach(p -> platform.disableNativePlugin(p.getHandle()));
+                return;
+            }
+
+            logger.log("Executing enable process...");
             platform.enable();
+
         }
 
-        // TODO: Modules initializing
+        logger.log("Loading plugin modules...");
+        try {
+            moduleManager.registerModules(plugin.getRequiredModules().toArray(new Module[0]));
+        } catch (ClassNotFoundException e) {
+            logger.severe("REQUIRED MODULE NOT LOADED OR NOT FOUND IN PLUGIN'S JAR, disabling plugin...", e);
+            try {
+                platform.disableNativePlugin(plugin.getHandle());
+            } catch (Throwable ignored) {}
+            throw new RuntimeException(e);
+        }
+
+        try {
+            moduleManager.registerModules(plugin.getSoftModules().toArray(new Module[0]));
+        } catch (Throwable e) {
+            logger.warn("load", "An optional module wasn't loaded successfully, skipping it but some features may not work.");
+        }
 
         logger.info("load", "Registering listeners...");
         platform.getEventBus().registerPluginListeners(plugin);
@@ -161,7 +192,7 @@ public class CorePlugin {
 
         List<Command> commands = plugin.loadCommands();
         if (commands == null || commands.isEmpty()) {
-            plugin.getPluginLogger().info("commands", "No commands to register for §b" + plugin.name() + "§7.");
+            plugin.getPluginLogger().info("commands", "No commands to register for §b" + plugin.id() + "§7.");
             return;
         }
 
@@ -195,7 +226,7 @@ public class CorePlugin {
         }
 
         plugin.getPluginLogger().info("commands", "Registered §b" + registered + " §7command(s) for §b"
-                + plugin.name()
+                + plugin.id()
                 + (skipped > 0 ? " §8(§e" + skipped + " skipped§8)" : ""));
     }
 
@@ -209,7 +240,7 @@ public class CorePlugin {
             logger.log("Plugin " + plugin.getPrefix() + " reloaded in " + (System.currentTimeMillis() - msReloading) + "ms.");
 
         } catch (Throwable e) {
-            logger.severe("An error occurred while reloading plugin: " + plugin.name(), e);
+            logger.severe("An error occurred while reloading plugin: " + plugin.id(), e);
         }
     }
 
@@ -220,9 +251,7 @@ public class CorePlugin {
         plugin.onPluginDisable();
 
         logger.info("info", "Cancelling plugin tasks...");
-        if (taskManager != null) {
-            taskManager.cancelAll(plugin);
-        }
+        taskManager.cancelAll(plugin);
 
         logger.info("info", "Disabling plugin events...");
         platform.getEventBus().unregisterAllListeners(plugin);
@@ -247,19 +276,18 @@ public class CorePlugin {
 
     public static void initialize(Platform platform, Plugin host) {
         if (instance == null) {
-            instance = new CorePlugin(platform, host, new TaskManager(
-                    platform.getScheduler(),
-                    Math.max(1, Runtime.getRuntime().availableProcessors())
-            ));
+            instance = new CorePlugin(
+                    platform,
+                    host
+            );
         }
     }
 
     public static void shutdown(Plugin caller) {
         if (instance != null && instance.isHost(caller)) {
-            if (instance.taskManager != null) {
-                instance.taskManager.shutdown();
-            }
             instance.plugins.clear();
+            instance.moduleManager.disableAll();
+            instance.taskManager.shutdown();
             instance = null;
         }
     }

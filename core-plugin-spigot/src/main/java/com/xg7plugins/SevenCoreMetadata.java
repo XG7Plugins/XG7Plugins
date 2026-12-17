@@ -1,12 +1,12 @@
 package com.xg7plugins;
 
-import com.xg7plugins.api.plugin.PluginDescription;
+import com.xg7plugins.api.plugin.PluginMetadata;
 
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
-public class SevenCoreDescription implements PluginDescription {
+public class SevenCoreMetadata implements PluginMetadata {
     @Override
     public String name() {
         return "SevenCore";

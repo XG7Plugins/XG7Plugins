@@ -32,6 +32,6 @@ public class FoliaPlatform extends BukkitPlatform {
     @Override
     public void onPluginLoad(Plugin plugin) {
         plugin.getPluginLogger().info("load", "Loading metrics...");
-        FoliaMetrics.load(plugin.getHandle(JavaPlugin.class), plugin.description().metricsId());
+        FoliaMetrics.load(plugin.getHandle(JavaPlugin.class), plugin.getMetadata().metricsId());
     }
 }

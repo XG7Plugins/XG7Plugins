@@ -1,7 +1,6 @@
 package com.xg7plugins.spigot.platform;
 
 import com.xg7plugins.api.actor.OfflinePlatformPlayer;
-import com.xg7plugins.api.command.node.CommandNode;
 import com.xg7plugins.api.platform.Platform;
 import com.xg7plugins.api.platform.PlatformType;
 import com.xg7plugins.api.actor.CommandActor;
@@ -64,6 +63,20 @@ public class BukkitPlatform implements Platform {
     @Override
     public PlatformScheduler getScheduler() {
         return scheduler;
+    }
+
+    @Override
+    public void enableNativePlugin(Object handle) {
+        if (!(handle instanceof org.bukkit.plugin.Plugin)) return;
+
+        Bukkit.getPluginManager().enablePlugin((org.bukkit.plugin.Plugin) handle);
+    }
+
+    @Override
+    public void disableNativePlugin(Object handle) {
+        if (!(handle instanceof org.bukkit.plugin.Plugin)) return;
+
+        Bukkit.getPluginManager().disablePlugin((org.bukkit.plugin.Plugin) handle);
     }
 
     @Override
@@ -132,7 +145,7 @@ public class BukkitPlatform implements Platform {
     public void onPluginLoad(Plugin plugin) {
         plugin.getPluginLogger().info("load", "Loading metrics...");
 
-        BukkitMetrics.loadBukkitMetrics(plugin.getHandle(JavaPlugin.class), plugin.description().metricsId());
+        BukkitMetrics.loadBukkitMetrics(plugin.getHandle(JavaPlugin.class), plugin.getMetadata().metricsId());
     }
 
     @Override

@@ -22,7 +22,6 @@ import com.xg7plugins.api.scheduler.ScheduledTask;
 import com.xg7plugins.api.scheduler.TaskManager;
 import com.xg7plugins.api.text.Text;
 import com.xg7plugins.api.utils.time.Time;
-import com.xg7plugins.spigot.actor.BukkitCommandActor;
 import com.xg7plugins.spigot.platform.BukkitPlatform;
 import org.bukkit.entity.Entity;
 
@@ -145,7 +144,7 @@ public class TestCommand implements Command {
 
         if (action != null && action.equalsIgnoreCase("cancel")) {
             taskManager.cancelAll(plugin);
-            actor.sendMessage("§a[Tasks] §fTodas as tasks de §b" + plugin.name()
+            actor.sendMessage("§a[Tasks] §fTodas as tasks de §b" + plugin.id()
                     + " §fforam canceladas. Ativas agora: §e" + plugin.getScheduledTasks().size());
             return CommandState.FINE;
         }
@@ -197,7 +196,7 @@ public class TestCommand implements Command {
         actor.sendMessage("§7- §fSync repetindo (5s): §b" + syncRepeatingCancel.getId());
 
 
-        actor.sendMessage("§6Tasks ativas de §e" + plugin.name() + "§6: §b" + plugin.getScheduledTasks().size());
+        actor.sendMessage("§6Tasks ativas de §e" + plugin.id() + "§6: §b" + plugin.getScheduledTasks().size());
         return CommandState.FINE;
     }
 
@@ -215,7 +214,7 @@ public class TestCommand implements Command {
 
         if (action != null && action.equalsIgnoreCase("cancel")) {
             taskManager.cancelAll(plugin);
-            actor.sendMessage("§a[Folia] §fTodas as tasks de §b" + plugin.name()
+            actor.sendMessage("§a[Folia] §fTodas as tasks de §b" + plugin.id()
                     + " §fforam canceladas. Ativas agora: §e" + plugin.getScheduledTasks().size());
             return CommandState.FINE;
         }
@@ -269,7 +268,7 @@ public class TestCommand implements Command {
         });
         actor.sendMessage("§7- §fSync repetindo (1s): §b" + repeating.getId());
 
-        actor.sendMessage("§6Tasks ativas de §e" + plugin.name() + "§6: §b" + plugin.getScheduledTasks().size());
+        actor.sendMessage("§6Tasks ativas de §e" + plugin.id() + "§6: §b" + plugin.getScheduledTasks().size());
         return CommandState.FINE;
     }
 

@@ -36,7 +36,7 @@ public class BukkitRootCommandListener implements Listener {
         CommandActor actor = BukkitPlatformAdapter.wrapPlayer(event.getPlayer());
         Set<String> allowedRoots = new HashSet<>(manager.getTabCompleter().completeRootCommands(actor, ""));
         Set<String> allPluginLabels = collectAllPluginLabels(manager);
-        String prefix = plugin.name().toLowerCase() + ":";
+        String prefix = plugin.id().toLowerCase() + ":";
 
         event.getCommands().removeIf(cmd -> {
             String lower = cmd.toLowerCase();
@@ -62,7 +62,7 @@ public class BukkitRootCommandListener implements Listener {
         String currentInput = buffer.startsWith("/") ? buffer.substring(1) : buffer;
 
         Set<String> allPluginLabels = collectAllPluginLabels(manager);
-        String prefix = plugin.name().toLowerCase() + ":";
+        String prefix = plugin.id().toLowerCase() + ":";
 
         event.getCompletions().removeIf(s -> {
             String clean = s.startsWith("/") ? s.substring(1).toLowerCase() : s.toLowerCase();
@@ -80,7 +80,7 @@ public class BukkitRootCommandListener implements Listener {
     }
 
     private Set<String> collectAllPluginLabels(CommandManager manager) {
-        String prefix = plugin.name().toLowerCase() + ":";
+        String prefix = plugin.id().toLowerCase() + ":";
         Set<String> labels = new HashSet<>();
         for (CommandNode root : manager.getRootCommands().values()) {
             labels.add(root.getId().toLowerCase());
