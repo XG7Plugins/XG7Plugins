@@ -1,8 +1,8 @@
 package com.xg7plugins.folia.scheduler;
 
 import com.xg7plugins.api.plugin.Plugin;
-import com.xg7plugins.api.scheduler.ScheduledTask;
-import com.xg7plugins.api.scheduler.TaskState;
+import com.xg7plugins.api.tasks.ScheduledTask;
+import com.xg7plugins.api.tasks.TaskState;
 
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;

@@ -7,10 +7,9 @@ import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.actor.PlatformPlayer;
 import com.xg7plugins.api.actor.PlayerRegistry;
 import com.xg7plugins.api.module.Module;
-import com.xg7plugins.api.module.ModuleNotFoundException;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
-import com.xg7plugins.api.scheduler.PlatformScheduler;
+import com.xg7plugins.api.tasks.PlatformScheduler;
 import com.xg7plugins.api.text.Text;
 import com.xg7plugins.api.text.TextProvider;
 import org.jetbrains.annotations.NotNull;
@@ -44,17 +43,15 @@ public interface Platform {
     }
 
     CommandActor getConsoleActor();
-    PlatformPlayer getPlayer(Object player);
+    @NotNull PlatformPlayer getPlayer(Object player);
     PlatformPlayer getPlayer(String name);
     default PlatformPlayer getPlayer(UUID id) {
         return getPlayerRegistry().get(id);
     }
 
-    OfflinePlatformPlayer getOfflinePlatformPlayer(Object player);
-    @NotNull
-    OfflinePlatformPlayer getOfflinePlatformPlayer(String name);
-    @NotNull
-    OfflinePlatformPlayer getOfflinePlatformPlayer(UUID id);
+    @NotNull OfflinePlatformPlayer getOfflinePlatformPlayer(Object player);
+    @NotNull OfflinePlatformPlayer getOfflinePlatformPlayer(String name);
+    @NotNull OfflinePlatformPlayer getOfflinePlatformPlayer(UUID id);
 
     default void onPluginLoad(Plugin plugin) {}
     default void onPluginEnable(Plugin plugin) {}

@@ -1,5 +1,6 @@
 package com.xg7plugins.api.command.node;
 
+import com.xg7plugins.api.command.argument.CommandArg;
 import com.xg7plugins.api.command.condition.CommandCondition;
 import com.xg7plugins.api.command.processor.CommandProcessor;
 import com.xg7plugins.api.utils.reflection.ReflectionClass;

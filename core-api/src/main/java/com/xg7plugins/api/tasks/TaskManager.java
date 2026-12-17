@@ -1,7 +1,8 @@
-package com.xg7plugins.api.scheduler;
+package com.xg7plugins.api.tasks;
 
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
+import com.xg7plugins.api.services.countdown.CountdownService;
 import com.xg7plugins.api.utils.Parser;
 import com.xg7plugins.api.utils.PluginKey;
 import com.xg7plugins.api.utils.reflection.ReflectionClass;
@@ -40,6 +41,7 @@ public class TaskManager {
     private void registerDefaultExecutors() {
         registerExecutor("commands", Executors.newSingleThreadExecutor());
         registerExecutor("files", Executors.newCachedThreadPool());
+        registerExecutor("countdown", Executors.newSingleThreadExecutor());
     }
 
 

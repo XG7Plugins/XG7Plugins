@@ -6,8 +6,10 @@ import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
 import com.xg7plugins.api.plugin.ReloadCause;
 import com.xg7plugins.api.utils.PluginKey;
+import com.xg7plugins.api.services.cooldown.CooldownService;
 import com.xg7plugins.modules.cache.impl.CaffeineCache;
 import com.xg7plugins.modules.cache.impl.RedisCache;
+import lombok.Getter;
 import redis.clients.jedis.JedisPool;
 import redis.clients.jedis.JedisPoolConfig;
 
@@ -18,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Entry point for the Cache module, bundling Caffeine and Redis (Jedis) support.
  */
+@Getter
 public class CacheModule implements Module {
 
     private JedisPool pool;
@@ -26,6 +29,10 @@ public class CacheModule implements Module {
     private final Gson gson = new Gson();
 
     private final Map<PluginKey, Cache<?, ?>> caches = new ConcurrentHashMap<>();
+
+    public CooldownService getCooldownService() {
+        return CorePlugin.get().getService(CooldownService.class);
+    }
 
     /**
      * Local cache storage using Caffeine cache implementation

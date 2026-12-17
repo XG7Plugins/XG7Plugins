@@ -1,7 +1,7 @@
 package com.xg7plugins.api.command.completer;
 
 import com.xg7plugins.api.actor.CommandActor;
-import com.xg7plugins.api.command.node.CommandArg;
+import com.xg7plugins.api.command.argument.CommandArg;
 import com.xg7plugins.api.command.node.CommandNode;
 
 import java.util.List;

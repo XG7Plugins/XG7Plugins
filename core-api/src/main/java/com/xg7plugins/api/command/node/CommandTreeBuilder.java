@@ -9,6 +9,7 @@ import com.xg7plugins.api.command.annotation.arguments.Suggestions;
 import com.xg7plugins.api.command.annotation.conditions.CommandConditionLink;
 import com.xg7plugins.api.command.annotation.hooks.CommandRegistrationHookLink;
 import com.xg7plugins.api.command.annotation.processors.CommandProcessorLink;
+import com.xg7plugins.api.command.argument.CommandArg;
 import com.xg7plugins.api.command.condition.CommandCondition;
 import com.xg7plugins.api.command.processor.CommandProcessor;
 import com.xg7plugins.api.plugin.Plugin;
@@ -42,7 +43,7 @@ public class CommandTreeBuilder {
             throw new IllegalArgumentException("Command class " + command.getClass().getName() + " must be annotated with @CommandInfo");
         }
 
-        CommandNode root = new CommandNode(info.id(), info.description(), info.permission(), rClass);
+        CommandNode root = new CommandNode(info.id(), plugin, info.description(), info.permission(), rClass);
         root.addAliases(info.aliases());
         root.getConditions().addAll(extractConditions(rClass.getAnnotations(), conditionMap));
 
@@ -66,7 +67,7 @@ public class CommandTreeBuilder {
         ReflectionClass rClass = ReflectionClass.of(commandInstance.getClass());
         ReflectionObject rObject = ReflectionObject.of(commandInstance);
 
-        CommandNode root = new CommandNode(id, description, permission, rClass);
+        CommandNode root = new CommandNode(id, plugin, description, permission, rClass);
         root.addAliases(aliases);
         root.getConditions().addAll(extractConditions(rClass.getAnnotations(), conditionMap));
 
@@ -112,26 +113,28 @@ public class CommandTreeBuilder {
                 ParsedHeader subHeader = parseHeader(subInfo.value());
                 annotatedMethods++;
 
-                CommandNode childNode = node.getChild(subHeader.id).orElse(null);
+                if (subHeader.path.isEmpty()) {
+                    CommandMethod exec = new CommandMethod(rClass, method, subHeader.rawSyntax);
+                    exec.getArgs().addAll(parseArguments(method, subHeader.rawSyntax));
+                    exec.getConditions().addAll(mergeConditions(method.getAnnotations(), classConditions, conditionMap));
+                    exec.getProcessors().addAll(mergeProcessors(method.getAnnotations(), classProcessors, processorMap));
 
-                if (childNode == null) {
-                    childNode = new CommandNode(subHeader.id, subInfo.description(), subInfo.permission(), rClass);
-                    node.addChild(childNode);
-
-                    if (!shouldRegister(plugin, childNode, globalConditions)) {
-                        node.getChildren().remove(childNode.getId());
-                        node.getPrimaryChildren().remove(childNode);
-                        continue;
-                    }
-                } else if (childNode.getDescription().isEmpty() && !subInfo.description().isEmpty()) {
-                    childNode.setDescription(subInfo.description());
+                    node.addMethod(exec);
+                    runHooks(plugin, node, exec, method.getAnnotations(), classHooks, hooks);
+                    continue;
                 }
 
+                CommandNode childNode = resolveOrCreatePath(plugin, node, subHeader.path, subInfo, rClass, globalConditions);
+                if (childNode == null) {
+                    continue;
+                }
+
+                CommandNode parentOfLeaf = childNode.getParent() != null ? childNode.getParent() : node;
                 for (String alias : subInfo.aliases()) {
                     if (!childNode.getAliases().contains(alias)) {
                         childNode.addAlias(alias);
                     }
-                    node.registerChildAlias(alias, childNode);
+                    parentOfLeaf.registerChildAlias(alias, childNode);
                 }
 
                 CommandMethod exec = new CommandMethod(rClass, method, subHeader.rawSyntax);
@@ -156,7 +159,7 @@ public class CommandTreeBuilder {
             CommandInfo subInfo = subClass.getAnnotation(CommandInfo.class);
             if (subInfo == null) continue;
 
-            CommandNode subCommandRoot = new CommandNode(subInfo.id(), subInfo.description(), subInfo.permission(), rClass);
+            CommandNode subCommandRoot = new CommandNode(subInfo.id(), plugin, subInfo.description(), subInfo.permission(), subClass);
             subCommandRoot.addAliases(subInfo.aliases());
             subCommandRoot.getConditions().addAll(extractConditions(subClass.getAnnotations(), conditionMap));
 
@@ -169,6 +172,44 @@ public class CommandTreeBuilder {
             node.addChild(subCommandRoot);
             for (String alias : subInfo.aliases()) node.registerChildAlias(alias, subCommandRoot);
         }
+    }
+
+    private CommandNode resolveOrCreatePath(Plugin plugin, CommandNode root, List<String> path,
+                                            SubcommandInfo subInfo, ReflectionClass rClass,
+                                            List<CommandCondition> globalConditions) {
+        CommandNode current = root;
+
+        for (int i = 0; i < path.size(); i++) {
+            String segment = path.get(i);
+            boolean isLeaf = (i == path.size() - 1);
+
+            CommandNode next = current.getChild(segment).orElse(null);
+
+            if (next == null) {
+                String desc = isLeaf ? subInfo.description() : "";
+                String perm = isLeaf ? subInfo.permission() : "";
+
+                next = new CommandNode(segment, plugin, desc, perm, rClass);
+                current.addChild(next);
+
+                if (!shouldRegister(plugin, next, globalConditions)) {
+                    current.getChildren().remove(next.getId());
+                    current.getPrimaryChildren().remove(next);
+                    return null;
+                }
+            } else if (isLeaf) {
+                if (next.getDescription().isEmpty() && !subInfo.description().isEmpty()) {
+                    next.setDescription(subInfo.description());
+                }
+                if (next.getPermission().isEmpty() && !subInfo.permission().isEmpty()) {
+                    next.setPermission(subInfo.permission());
+                }
+            }
+
+            current = next;
+        }
+
+        return current;
     }
 
     private void runHooks(Plugin plugin, CommandNode node, CommandMethod exec,
@@ -323,10 +364,28 @@ public class CommandTreeBuilder {
 
     private ParsedHeader parseHeader(String rawValue) {
         String trimmed = rawValue.trim();
-        String[] parts = trimmed.split("\\s+", 2);
-        String id = parts[0].toLowerCase();
-        String syntax = parts.length > 1 ? parts[1] : "";
-        return new ParsedHeader(id, syntax);
+        if (trimmed.isEmpty()) {
+            return new ParsedHeader(Collections.emptyList(), "");
+        }
+
+        String[] tokens = trimmed.split("\\s+");
+        List<String> path = new ArrayList<>();
+        int syntaxStart = tokens.length;
+
+        for (int i = 0; i < tokens.length; i++) {
+            String token = tokens[i];
+            if ((token.startsWith("<") && token.endsWith(">")) || (token.startsWith("[") && token.endsWith("]"))) {
+                syntaxStart = i;
+                break;
+            }
+            path.add(token.toLowerCase());
+        }
+
+        String rawSyntax = syntaxStart < tokens.length
+                ? String.join(" ", Arrays.copyOfRange(tokens, syntaxStart, tokens.length))
+                : "";
+
+        return new ParsedHeader(path, rawSyntax);
     }
 
     private boolean shouldRegister(Plugin plugin, CommandNode node, List<CommandCondition> conditions) {
@@ -355,11 +414,11 @@ public class CommandTreeBuilder {
     }
 
     private static class ParsedHeader {
-        final String id;
+        final List<String> path;
         final String rawSyntax;
 
-        ParsedHeader(String id, String rawSyntax) {
-            this.id = id;
+        ParsedHeader(List<String> path, String rawSyntax) {
+            this.path = path;
             this.rawSyntax = rawSyntax;
         }
     }

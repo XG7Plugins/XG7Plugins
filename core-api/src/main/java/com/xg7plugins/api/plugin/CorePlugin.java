@@ -1,9 +1,6 @@
 package com.xg7plugins.api.plugin;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
@@ -13,9 +10,11 @@ import com.xg7plugins.api.command.CoreMainCommand;
 import com.xg7plugins.api.command.MainCommand;
 import com.xg7plugins.api.module.Module;
 import com.xg7plugins.api.module.ModuleManager;
-import com.xg7plugins.api.module.ModuleNotFoundException;
 import com.xg7plugins.api.platform.Platform;
-import com.xg7plugins.api.scheduler.TaskManager;
+import com.xg7plugins.api.services.Service;
+import com.xg7plugins.api.services.cooldown.CooldownService;
+import com.xg7plugins.api.services.countdown.CountdownService;
+import com.xg7plugins.api.tasks.TaskManager;
 import com.xg7plugins.api.utils.PluginLogger;
 import lombok.Getter;
 
@@ -32,6 +31,8 @@ public class CorePlugin {
 
     private final TaskManager taskManager;
     private final ModuleManager moduleManager = new ModuleManager(this);
+
+    private final Map<Class<?>, Service> coreServices = new ConcurrentHashMap<>();
 
     private CorePlugin(Platform platform, Plugin host) {
         this.platform = platform;
@@ -56,6 +57,18 @@ public class CorePlugin {
         return plugins.containsKey(name);
     }
 
+    public void registerService(Service service) {
+        coreServices.put(service.getClass(), service);
+    }
+
+    public <T> T getService(Class<T> serivceClass) {
+        return (T) coreServices.get(serivceClass);
+    }
+
+    public <T extends Module> Optional<T> getModule(Class<T> moduleClass) {
+        return moduleManager.getModule(moduleClass);
+    }
+
 
     public void loadPlugin(Plugin plugin) {
         long msLoading = System.currentTimeMillis();
@@ -65,6 +78,11 @@ public class CorePlugin {
         logger.log("Loading plugin " + plugin.id() + "...");
 
         if (isHost(plugin)) {
+
+            logger.log("Loading services...");
+            registerService(new CooldownService());
+            registerService(new CountdownService(taskManager));
+
             logger.log("Loading platform...");
             platform.initialize(this);
         }
@@ -95,7 +113,7 @@ public class CorePlugin {
         CommandManager commandManager = plugin.getCommandManager();
         if (commandManager == null) return;
 
-        commandManager.registerDefaultArgumentResolvers();
+        commandManager.registerDefaultExtensions();
 
         commandManager.registerSuggestionProvider("reload_causes", actor -> {
             List<String> causes = new ArrayList<>(Arrays.asList(
@@ -134,6 +152,7 @@ public class CorePlugin {
         logger.log("Enabling plugin " + plugin.getPrefix() + "...");
 
         if (isHost(plugin)) {
+
             logger.log("Enabling platform...");
 
             logger.log("Loading platform modules...");

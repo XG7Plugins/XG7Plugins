@@ -2,8 +2,8 @@ package com.xg7plugins.folia.scheduler;
 
 import com.xg7plugins.api.platform.Platform;
 import com.xg7plugins.api.plugin.Plugin;
-import com.xg7plugins.api.scheduler.PlatformScheduler;
-import com.xg7plugins.api.scheduler.ScheduledTask;
+import com.xg7plugins.api.tasks.PlatformScheduler;
+import com.xg7plugins.api.tasks.ScheduledTask;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;

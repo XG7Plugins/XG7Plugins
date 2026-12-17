@@ -16,6 +16,6 @@ public class CacheOptions {
     boolean expireAfterWrite = false;
 
     @Builder.Default
-    boolean localOnly = false;
+    boolean localOnly = true;
 
 }

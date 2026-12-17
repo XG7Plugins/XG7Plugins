@@ -13,6 +13,10 @@ import com.xg7plugins.api.command.help.HelpSender;
 import com.xg7plugins.api.command.node.*;
 import com.xg7plugins.api.command.processor.CommandProcessor;
 import com.xg7plugins.api.plugin.Plugin;
+import com.xg7plugins.api.services.countdown.CountdownService;
+import com.xg7plugins.api.services.countdown.command.confirm.ConfirmHook;
+import com.xg7plugins.api.services.countdown.command.confirm.ConfirmProcessor;
+import com.xg7plugins.api.services.countdown.command.warmup.WarmupProcessor;
 import com.xg7plugins.api.utils.Parser;
 import com.xg7plugins.api.utils.time.Time;
 import lombok.Getter;
@@ -55,7 +59,10 @@ public class CommandManager {
         argumentResolvers.put(type, resolver);
     }
 
-    public void registerDefaultArgumentResolvers() {
+    public void registerDefaultExtensions() {
+
+        //Argument resolvers
+
         Arrays.stream(Parser.values()).forEach(p -> {
             ParserArgumentResolver<?> resolver = new ParserArgumentResolver<>(p);
             p.getClasses().forEach(c -> argumentResolvers.put(c, resolver));
@@ -66,6 +73,19 @@ public class CommandManager {
 
         argumentResolvers.put(UUID.class, ArgumentResolver.of(UUID::fromString, "UUID"));
         argumentResolvers.put(Time.class, ArgumentResolver.of(Time::fromString, "Time"));
+
+        // Processors
+
+        CountdownService service = plugin.getPlatform().getCore().getService(CountdownService.class);
+
+        ConfirmProcessor processor = new ConfirmProcessor(service);
+        executionProcessors.put(ConfirmProcessor.class, processor);
+        executionProcessors.put(WarmupProcessor.class, new WarmupProcessor(service));
+
+        // Hooks
+
+        registrationHooks.put(ConfirmHook.class, new ConfirmHook(processor));
+
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

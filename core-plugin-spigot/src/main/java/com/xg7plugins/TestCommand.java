@@ -18,10 +18,18 @@ import com.xg7plugins.api.command.annotation.processors.AuditLog;
 import com.xg7plugins.api.platform.Platform;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
-import com.xg7plugins.api.scheduler.ScheduledTask;
-import com.xg7plugins.api.scheduler.TaskManager;
+import com.xg7plugins.api.services.cooldown.command.Cooldown;
+import com.xg7plugins.api.services.countdown.command.confirm.Confirm;
+import com.xg7plugins.api.services.countdown.command.confirm.ConfirmState;
+import com.xg7plugins.api.services.countdown.command.warmup.Warmup;
+import com.xg7plugins.api.services.countdown.command.warmup.WarmupState;
+import com.xg7plugins.api.tasks.ScheduledTask;
+import com.xg7plugins.api.tasks.TaskManager;
 import com.xg7plugins.api.text.Text;
 import com.xg7plugins.api.utils.time.Time;
+import com.xg7plugins.modules.cache.Cache;
+import com.xg7plugins.modules.cache.CacheModule;
+import com.xg7plugins.modules.cache.CacheOptions;
 import com.xg7plugins.spigot.platform.BukkitPlatform;
 import org.bukkit.entity.Entity;
 
@@ -36,6 +44,17 @@ import java.util.concurrent.atomic.AtomicInteger;
         subcommands = {TestCommand.ExternalSubCommand.class}
 )
 public class TestCommand implements Command {
+
+    private final Cache<String, String> testCache;
+
+    public TestCommand(CacheModule module) {
+        this.testCache = module.create(
+                CorePlugin.get().getHost(),
+                "test",
+                CacheOptions.builder().expireTime(Time.seconds(10)).expireAfterWrite(true).localOnly(true).build()
+        );
+    }
+
 
     public enum TestMode {
         FAST, SAFE, DEBUG
@@ -296,10 +315,6 @@ public class TestCommand implements Command {
                 Field sf = c.getDeclaredField(name);
                 sf.setAccessible(true);
                 Object v = sf.get(sched);
-                if ("oneTimeDelayed".equals(name) && v != null) {
-                    sb.append(name).append("=").append(v).append(" ");
-                    continue;
-                }
                 sb.append(name).append("=").append(v).append(" ");
             }
             return sb.toString();
@@ -307,6 +322,7 @@ public class TestCommand implements Command {
             return "err:" + t;
         }
     }
+
 
     // 10. SubCommand registrado via classe separada em @CommandInfo(subcommands = ...)
     // Teste: /testcmd extra e /testcmd extra ping <vezes>
@@ -335,4 +351,129 @@ public class TestCommand implements Command {
             return CommandState.FINE;
         }
     }
+
+    // 11. Teste de @Confirm
+    // Teste:
+    //   /testcmd confirm          -> pede confirmação e injeta /confirm e /cancel
+    //   /testcmd confirm confirm  -> executa a ação real
+    //   /testcmd confirm cancel   -> cancela a ação pendente
+    @Confirm
+    @SubcommandInfo(
+            value = "confirm",
+            description = "Testa o sistema de @Confirm com subcomandos automáticos"
+    )
+    @OnlyPlayer
+    public ConfirmState onConfirm(CommandActor actor) {
+        return ConfirmState.of(
+                "testcmd.confirm",
+                Time.seconds(10),
+                "§e[Confirm] §fDigite §b/testcmd confirm confirm §fpara confirmar ou §b/testcmd confirm cancel §fpara cancelar.",
+                "§c[Confirm] §fTempo esgotado.",
+                () -> actor.sendMessage("§a[Confirm] §fAção confirmada e executada com sucesso!"),
+                () -> actor.sendMessage("§c[Confirm] §fAção cancelada.")
+        );
+    }
+
+    // 12. Teste de @Warmup
+    // Teste:
+    //   /testcmd warmup -> aguarda 5s sem se mover/tomar dano
+    //   Mova-se ou tome dano durante os 5s para testar o BukkitWarmupListener
+    @Warmup
+    @SubcommandInfo(
+            value = "warmup",
+            description = "Testa o sistema de @Warmup (cancela se mover ou tomar dano)"
+    )
+    public WarmupState onWarmup(CommandActor actor) {
+        AtomicInteger remaining = new AtomicInteger(5);
+
+        return WarmupState.of(
+                "testcmd.warmup",
+                Time.seconds(5),
+                Time.seconds(1),
+                "§e[Warmup] §fFique parado por §b5s§f...",
+                "§c[Warmup] §fCancelado porque você se moveu, tomou dano ou saiu!",
+                true,
+                true,
+                () -> actor.asPlayer().sendActionBar(Text.format("§7[Warmup] §fFaltam §b" + remaining.getAndDecrement() + "s§f...")),
+                () -> actor.sendMessage(Text.format("§a[Warmup] §fConcluído com sucesso!")),
+                () -> actor.sendMessage(Text.format("§c[Warmup] §fCallback onCancel disparado."))
+        );
+    }
+
+    // 13. Teste de @Cooldown
+    // Teste:
+    //   /testcmd cooldown -> executa na 1ª vez e bloqueia pelos próximos 10s
+    @Cooldown(value = "testcmd.cooldown", duration = "10s")
+    @SubcommandInfo(
+            value = "cooldown",
+            description = "Testa @Cooldown (CooldownCondition + CooldownProcessor)"
+    )
+    public CommandState onCooldown(CommandActor actor) {
+        actor.sendMessage("§a[Cooldown] §fComando executado! Tente novamente em §b10s§f.");
+        return CommandState.FINE;
+    }
+
+    // 14. Teste de Cache (put, get, has, remove, clear)
+    // Teste:
+    //   /testcmd cache put <key> <value>
+    //   /testcmd cache get <key>
+    //   /testcmd cache has <key>
+    //   /testcmd cache remove <key>
+    //   /testcmd cache clear
+    @SubcommandInfo(
+            value = "cache <action> [key] [value]",
+            description = "Testa operações básicas e expiração do CacheModule"
+    )
+    public CommandState onCache(
+            CommandActor actor,
+            @Suggestions({"put", "get", "has", "remove", "clear"}) String action,
+            String key,
+            @Guloso String value
+    ) {
+        switch (action.toLowerCase()) {
+            case "put":
+                if (key == null || value == null || value.isEmpty()) {
+                    return CommandState.syntaxError("/testcmd cache put <key> <value>");
+                }
+                testCache.put(key, value);
+                actor.sendMessage("§a[Cache] §fSalvo: §b" + key + " §7= §e" + value + " §7(expira em 10s)");
+                return CommandState.FINE;
+
+            case "get":
+                if (key == null) {
+                    return CommandState.syntaxError("/testcmd cache get <key>");
+                }
+                String result = testCache.get(key).join();
+                if (result == null) {
+                    actor.sendMessage("§c[Cache] §fChave §b" + key + " §fnão encontrada ou expirada.");
+                } else {
+                    actor.sendMessage("§a[Cache] §b" + key + " §7= §e" + result);
+                }
+                return CommandState.FINE;
+
+            case "has":
+                if (key == null) {
+                    return CommandState.syntaxError("/testcmd cache has <key>");
+                }
+                actor.sendMessage("§e[Cache] §fContém §b" + key + "§f? " + (testCache.containsKey(key).join() ? "§aSIM" : "§cNÃO"));
+                return CommandState.FINE;
+
+            case "remove":
+                if (key == null) {
+                    return CommandState.syntaxError("/testcmd cache remove <key>");
+                }
+                testCache.remove(key);
+                actor.sendMessage("§a[Cache] §fChave §b" + key + " §fremovida.");
+                return CommandState.FINE;
+
+            case "clear":
+                testCache.clear();
+                actor.sendMessage("§a[Cache] §fCache limpo!");
+                return CommandState.FINE;
+
+            default:
+                return CommandState.syntaxError("/testcmd cache <put|get|has|remove|clear> [key] [value]");
+        }
+    }
+
 }

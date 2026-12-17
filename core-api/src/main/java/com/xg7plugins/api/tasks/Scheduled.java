@@ -1,4 +1,4 @@
-package com.xg7plugins.api.scheduler;
+package com.xg7plugins.api.tasks;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;

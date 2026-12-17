@@ -1,7 +1,6 @@
-package com.xg7plugins.api.scheduler;
+package com.xg7plugins.api.tasks;
 
 import com.xg7plugins.api.plugin.Plugin;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;

@@ -1,8 +1,8 @@
 package com.xg7plugins.spigot.scheduler;
 
 import com.xg7plugins.api.plugin.Plugin;
-import com.xg7plugins.api.scheduler.ScheduledTask;
-import com.xg7plugins.api.scheduler.TaskState;
+import com.xg7plugins.api.tasks.ScheduledTask;
+import com.xg7plugins.api.tasks.TaskState;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;

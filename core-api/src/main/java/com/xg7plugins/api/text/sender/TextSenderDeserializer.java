@@ -31,6 +31,10 @@ public class TextSenderDeserializer {
             String argsGroup = senderMatcher.group(2);
             String[] args = argsGroup == null ? null : argsGroup.split(":");
 
+            if (!CorePlugin.isInitialized()) {
+                return Pair.of(SenderTag.DEFAULT_TAG, text);
+            }
+
             TextProvider textProvider = CorePlugin.get().getPlatform().getTextProvider();
             if (!textProvider.containsSender(name)) {
                 return Pair.of(SenderTag.DEFAULT_TAG, text);
@@ -40,7 +44,9 @@ public class TextSenderDeserializer {
 
             return Pair.of(tag, text.replaceFirst(SENDER_TAG_PATTERN.pattern(), "")) ;
         } catch (Exception e) {
-            logger.warn("text", "Failed to parse sender tag in text: " + text + ". Error: " + e.getMessage());
+            if (logger != null) {
+                logger.warn("text", "Failed to parse sender tag in text: " + text + ". Error: " + e.getMessage());
+            }
             return Pair.of(SenderTag.DEFAULT_TAG, text);
         }
     }

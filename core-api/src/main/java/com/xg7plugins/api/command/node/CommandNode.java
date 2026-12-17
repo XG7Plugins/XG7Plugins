@@ -1,6 +1,7 @@
 package com.xg7plugins.api.command.node;
 
 import com.xg7plugins.api.command.condition.CommandCondition;
+import com.xg7plugins.api.plugin.Plugin;
 import com.xg7plugins.api.utils.reflection.ReflectionClass;
 import lombok.Data;
 
@@ -11,6 +12,7 @@ import java.util.stream.Collectors;
 public class CommandNode {
 
     private final String id;
+    private final Plugin plugin;
     private String description;
     private String permission;
     private Set<String> aliases = new HashSet<>();
@@ -26,8 +28,9 @@ public class CommandNode {
 
     private final Map<String, Object> metadataMap = new HashMap<>();
 
-    public CommandNode(String id, String description, String permission, ReflectionClass holderClass) {
+    public CommandNode(String id, Plugin plugin, String description, String permission, ReflectionClass holderClass) {
         this.id = id.toLowerCase();
+        this.plugin = plugin;
         this.description = description;
         this.permission = permission;
         this.holderClass = holderClass;

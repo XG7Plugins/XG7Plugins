@@ -4,11 +4,10 @@ import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.command.argument.ArgumentParseException;
 import com.xg7plugins.api.command.argument.ArgumentResolver;
 import com.xg7plugins.api.command.condition.CommandCondition;
-import com.xg7plugins.api.command.node.CommandArg;
+import com.xg7plugins.api.command.argument.CommandArg;
 import com.xg7plugins.api.command.node.CommandMethod;
 import com.xg7plugins.api.command.node.CommandNode;
 import com.xg7plugins.api.command.processor.CommandExecutionContext;
-import com.xg7plugins.api.command.processor.CommandProcessor;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.utils.reflection.ReflectionMethod;
 import lombok.AllArgsConstructor;
@@ -137,7 +136,6 @@ public class CommandExecutor {
                 exec.getProcessors().forEach(cp -> cp.preRun(context));
 
                 if (context.isAsync()) {
-                    //TODO: EXECUTE ASYNC
 
                     CorePlugin.get().getTaskManager().runAsync("commands", () -> {
                         Object result = method.invoke(invokeParams);
@@ -158,7 +156,7 @@ public class CommandExecutor {
 
                 if (state != CommandState.FINE) state.send(actor);
                 context.setState(state);
-                exec.getProcessors().forEach(cp -> cp.postRun(context, state));
+                exec.getProcessors().forEach(cp -> cp.postRun(context, result));
                 return;
             } catch (ArgumentParseException e) {
                 context.setState(e.getCommandState());

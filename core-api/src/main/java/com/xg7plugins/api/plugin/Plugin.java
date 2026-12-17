@@ -5,7 +5,7 @@ import com.xg7plugins.api.command.CommandManager;
 import com.xg7plugins.api.module.Module;
 import com.xg7plugins.api.platform.Platform;
 import com.xg7plugins.api.event.Listener;
-import com.xg7plugins.api.scheduler.ScheduledTask;
+import com.xg7plugins.api.tasks.ScheduledTask;
 import com.xg7plugins.api.utils.PluginLogger;
 
 import java.io.File;

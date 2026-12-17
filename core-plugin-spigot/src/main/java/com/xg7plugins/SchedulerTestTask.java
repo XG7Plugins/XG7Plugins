@@ -1,7 +1,7 @@
 package com.xg7plugins;
 
 import com.xg7plugins.api.platform.Platform;
-import com.xg7plugins.api.scheduler.Scheduled;
+import com.xg7plugins.api.tasks.Scheduled;
 import com.xg7plugins.api.text.Text;
 
 /**

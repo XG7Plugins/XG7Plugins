@@ -9,8 +9,6 @@ import java.util.function.Supplier;
 
 public interface Cache<K, V> {
 
-    K getPluginKey();
-
     CompletableFuture<Void> put(K key, V value);
 
     CompletableFuture<V> get(K key);

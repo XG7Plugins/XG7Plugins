@@ -7,8 +7,10 @@ import lombok.Getter;
 
 import java.sql.Timestamp;
 import java.text.SimpleDateFormat;
-import java.time.Instant;
+import java.time.*;
+import java.util.Calendar;
 import java.util.Date;
+import java.util.concurrent.TimeUnit;
 
 /**
  * A utility class for handling time-related operations and conversions.
@@ -115,6 +117,34 @@ public class Time {
         return new Time(timestamp.getTime());
     }
 
+    public static Time ofDuration(Duration duration) {
+        return new Time(duration.toMillis());
+    }
+
+    public static Time ofInstant(Instant instant) {
+        return new Time(instant.toEpochMilli());
+    }
+
+    public static Time ofLocalDateTime(LocalDateTime dateTime) {
+        return new Time(dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli());
+    }
+
+    public static Time ofLocalDate(LocalDate date) {
+        return new Time(date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli());
+    }
+
+    public static Time ofZonedDateTime(ZonedDateTime dateTime) {
+        return new Time(dateTime.toInstant().toEpochMilli());
+    }
+
+    public static Time ofCalendar(Calendar calendar) {
+        return new Time(calendar.getTimeInMillis());
+    }
+
+    public static Time ofUnit(long amount, TimeUnit unit) {
+        return new Time(unit.toMillis(amount));
+    }
+
     /**
      * Creates a Time instance with current system time
      */
@@ -130,11 +160,24 @@ public class Time {
         return this;
     }
 
+    public Time add(long milliseconds) {
+        this.milliseconds += milliseconds;
+        return this;
+    }
+
     /**
      * Subtracts another Time value from this one
      */
     public Time subtract(Time time) {
         this.milliseconds -= time.milliseconds;
+        return this;
+    }
+
+    /**
+     * Subtracts milliseconds from this Time value
+     */
+    public Time subtract(long milliseconds) {
+        this.milliseconds -= milliseconds;
         return this;
     }
 
@@ -147,11 +190,34 @@ public class Time {
     }
 
     /**
+     * Multiplies this Time value by a factor
+     */
+    public Time multiply(double factor) {
+        this.milliseconds = (long) (this.milliseconds * factor);
+        return this;
+    }
+
+    /**
      * Divides this Time value by a factor
      */
     public Time divide(int factor) {
         this.milliseconds /= factor;
         return this;
+    }
+
+    /**
+     * Divides this Time value by a factor
+     */
+    public Time divide(double factor) {
+        this.milliseconds = (long) (this.milliseconds / factor);
+        return this;
+    }
+
+    /**
+     * Returns a copy of this Time value
+     */
+    public Time copy() {
+        return new Time(this.milliseconds);
     }
 
     /**
@@ -196,6 +262,10 @@ public class Time {
         return milliseconds == 0;
     }
 
+    public boolean isExpired() {
+        return this.milliseconds <= 0;
+    }
+
     /**
      * Converts this Time to a Date object
      */
@@ -206,8 +276,20 @@ public class Time {
     /**
      * Converts this Time to a Timestamp
      */
-    public Timestamp toTimeStamp() {
+    public Timestamp toTimestamp() {
         return new Timestamp(milliseconds);
+    }
+
+    public Duration toDuration() {
+        return Duration.ofMillis(milliseconds);
+    }
+
+    public Instant toInstant() {
+        return Instant.ofEpochMilli(milliseconds);
+    }
+
+    public LocalDateTime toLocalDateTime() {
+        return LocalDateTime.ofInstant(toInstant(), ZoneId.systemDefault());
     }
 
     // Conversion methods
@@ -230,6 +312,10 @@ public class Time {
     @Override
     public String toString() {
         return TimeFormat.DAYS_HOURS_MINUTES_SECONDS_MILLISECONDS.format(milliseconds);
+    }
+
+    public Time getRemainingTime() {
+        return getRemainingTime(milliseconds);
     }
 
     /**
