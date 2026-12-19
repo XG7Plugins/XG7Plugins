@@ -87,8 +87,8 @@ public class CooldownService implements Service {
 
     private String actorId(CommandActor actor) {
         if (actor == null) throw new IllegalArgumentException("actor cannot be null");
-        return (actor instanceof PlatformPlayer)
-                ? ((PlatformPlayer) actor).getUniqueId().toString()
+        return actor.isPlayer()
+                ? actor.asPlayer().getUniqueId().toString()
                 : CONSOLE_ID;
     }
 }

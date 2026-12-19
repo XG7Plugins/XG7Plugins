@@ -1,5 +1,6 @@
 package com.xg7plugins.api.utils.time;
 
+import com.xg7plugins.api.utils.StringCases;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -33,7 +34,7 @@ public class TimeParser {
      */
     public static long convertToMilliseconds(String timeStr) throws TimeParseException {
         long milliseconds = 0;
-        Matcher matcher = TIME_PATTERN.matcher(timeStr.toUpperCase());
+        Matcher matcher = TIME_PATTERN.matcher(StringCases.toUpperCase(timeStr));
 
         while (matcher.find()) {
             long value = Long.parseLong(matcher.group(1));
@@ -79,7 +80,7 @@ public class TimeParser {
 
         while (matcher.find()) {
             try {
-                String formatName = matcher.group(1).toUpperCase();
+                String formatName = StringCases.toUpperCase(matcher.group(1));
                 long millis = Long.parseLong(matcher.group(2));
 
                 TimeFormat format = TimeFormat.valueOf(formatName);

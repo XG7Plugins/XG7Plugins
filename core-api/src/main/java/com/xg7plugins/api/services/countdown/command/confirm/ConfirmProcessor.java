@@ -84,8 +84,8 @@ public class ConfirmProcessor implements CommandProcessor {
     }
 
     private String buildKey(CommandActor actor, String confirmId) {
-        String actorId = (actor instanceof PlatformPlayer)
-                ? ((PlatformPlayer) actor).getUniqueId().toString()
+        String actorId = actor.isPlayer()
+                ? actor.asPlayer().getUniqueId().toString()
                 : "CONSOLE";
         return actorId + ":" + confirmId;
     }

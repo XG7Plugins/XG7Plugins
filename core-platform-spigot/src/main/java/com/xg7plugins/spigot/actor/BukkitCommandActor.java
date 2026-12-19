@@ -24,6 +24,11 @@ public class BukkitCommandActor implements CommandActor {
     }
 
     @Override
+    public boolean isOp() {
+        return handle.isOp();
+    }
+
+    @Override
     public void sendMessage(Text text) {
         handle.sendMessage(text.getText());
     }

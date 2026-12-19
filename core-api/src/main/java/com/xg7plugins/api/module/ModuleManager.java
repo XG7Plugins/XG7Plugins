@@ -1,5 +1,6 @@
 package com.xg7plugins.api.module;
 
+import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
 import com.xg7plugins.api.plugin.ReloadCause;
@@ -19,7 +20,7 @@ public class ModuleManager {
 
         for (Module module : incoming) {
             if (module == null) continue;
-            String id = module.getId().toLowerCase();
+            String id = StringCases.toLowerCase(module.getId());
             if (modules.containsKey(id) || pending.containsKey(id)) continue;
             pending.put(id, module);
         }
@@ -37,7 +38,7 @@ public class ModuleManager {
     }
 
     private void enableSingle(Module module) {
-        String id = module.getId().toLowerCase();
+        String id = StringCases.toLowerCase(module.getId());
         Plugin host = core.getHost();
 
         if (!module.canBeEnabled(core)) {
@@ -98,9 +99,19 @@ public class ModuleManager {
         }
     }
 
+    public void reloadListeners(Plugin plugin) {
+        if (plugin == null) return;
+
+        for (ModuleEntry entry : modules.values()) {
+            if (entry.state != ModuleState.ENABLED) continue;
+            entry.module.getListeners().forEach(listener ->
+                    core.getPlatform().getEventBus().registerListener(plugin, listener));
+        }
+    }
+
     public boolean isEnabled(String moduleId) {
         if (moduleId == null) return false;
-        ModuleEntry entry = modules.get(moduleId.toLowerCase());
+        ModuleEntry entry = modules.get(StringCases.toLowerCase(moduleId));
         return entry != null && entry.state == ModuleState.ENABLED;
     }
 
@@ -113,11 +124,11 @@ public class ModuleManager {
         return Optional.empty();
     }
 
-    public Optional<Module> getModule(String moduleId) {
+    public <T extends Module> Optional<T> getModule(String moduleId) {
         if (moduleId == null) return Optional.empty();
-        ModuleEntry entry = modules.get(moduleId.toLowerCase());
+        ModuleEntry entry = modules.get(StringCases.toLowerCase(moduleId));
         if (entry != null && entry.state == ModuleState.ENABLED) {
-            return Optional.of(entry.module);
+            return Optional.of((T) entry.module);
         }
         return Optional.empty();
     }
@@ -135,7 +146,7 @@ public class ModuleManager {
 
     private void visit(Module current, Map<String, Module> pending,
                        Set<String> visiting, Set<String> visited, List<Module> result) {
-        String id = current.getId().toLowerCase();
+        String id = StringCases.toLowerCase(current.getId());
         if (visited.contains(id)) return;
         if (!visiting.add(id)) {
             throw new IllegalStateException("Circular dependency detected on Module: " + id);
@@ -146,7 +157,7 @@ public class ModuleManager {
         allDeps.addAll(current.getSoftDependencies());
 
         for (String depId : allDeps) {
-            Module dep = pending.get(depId.toLowerCase());
+            Module dep = pending.get(StringCases.toLowerCase(depId));
             if (dep != null) {
                 visit(dep, pending, visiting, visited, result);
             }

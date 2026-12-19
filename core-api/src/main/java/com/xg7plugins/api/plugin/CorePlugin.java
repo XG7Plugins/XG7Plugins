@@ -8,6 +8,8 @@ import com.xg7plugins.api.command.Command;
 import com.xg7plugins.api.command.CommandManager;
 import com.xg7plugins.api.command.CoreMainCommand;
 import com.xg7plugins.api.command.MainCommand;
+import com.xg7plugins.api.command.impl.TaskCommand;
+import com.xg7plugins.api.command.impl.VariableCommand;
 import com.xg7plugins.api.module.Module;
 import com.xg7plugins.api.module.ModuleManager;
 import com.xg7plugins.api.platform.Platform;
@@ -37,7 +39,7 @@ public class CorePlugin {
     private CorePlugin(Platform platform, Plugin host) {
         this.platform = platform;
         this.host = host;
-        this.taskManager = new TaskManager(platform.getScheduler(), Math.max(1, Runtime.getRuntime().availableProcessors()));
+        this.taskManager = new TaskManager(platform.getScheduler());
     }
 
     public PluginLogger getPluginLogger() {
@@ -69,6 +71,10 @@ public class CorePlugin {
         return moduleManager.getModule(moduleClass);
     }
 
+    public <T extends Module> Optional<T> getModule(String moduleID) {
+        return moduleManager.getModule(moduleID);
+    }
+
 
     public void loadPlugin(Plugin plugin) {
         long msLoading = System.currentTimeMillis();
@@ -85,6 +91,7 @@ public class CorePlugin {
 
             logger.log("Loading platform...");
             platform.initialize(this);
+
         }
 
         logger.info("load", "Setting up command manager...");
@@ -169,6 +176,10 @@ public class CorePlugin {
             logger.log("Executing enable process...");
             platform.enable();
 
+            logger.log("Registering core commands...");
+            plugin.getCommandManager().register(new TaskCommand(getHost()));
+            plugin.getCommandManager().register(new VariableCommand());
+
         }
 
         logger.log("Loading plugin modules...");
@@ -250,11 +261,28 @@ public class CorePlugin {
     }
 
     public void reloadPlugin(Plugin plugin, ReloadCause cause) {
+        if (cause == null) cause = ReloadCause.ALL;
+
         long msReloading = System.currentTimeMillis();
         PluginLogger logger = plugin.getPluginLogger();
 
         logger.log("Reloading plugin " + plugin.getPrefix() + " (Cause: " + cause.getName() + ")...");
         try {
+            moduleManager.reloadAll(cause);
+
+            if (cause.equals(ReloadCause.EVENTS)) {
+                platform.getEventBus().unregisterAllListeners(plugin);
+                platform.getEventBus().registerPluginListeners(plugin);
+                if (isHost(plugin)) moduleManager.reloadListeners(plugin);
+            }
+
+            if (cause.equals(ReloadCause.TASKS)) {
+                taskManager.cancelAll(plugin);
+                CooldownService cooldownService = getService(CooldownService.class);
+                if (cooldownService != null) cooldownService.clearFor(plugin);
+                taskManager.reloadTimerTasks(plugin);
+            }
+
             plugin.onPluginReload(cause);
             logger.log("Plugin " + plugin.getPrefix() + " reloaded in " + (System.currentTimeMillis() - msReloading) + "ms.");
 

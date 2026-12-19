@@ -57,7 +57,7 @@ public enum Parser {
     public static <T> Parser getParserOf(Class<T> type) {
 
         try {
-            return Parser.valueOf(type.getSimpleName().toUpperCase());
+            return Parser.valueOf(StringCases.toUpperCase(type.getSimpleName()));
         } catch (Exception parseException) {
             throw new RuntimeException(parseException);
         }

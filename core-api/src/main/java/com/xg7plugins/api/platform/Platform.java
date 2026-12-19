@@ -9,20 +9,28 @@ import com.xg7plugins.api.actor.PlayerRegistry;
 import com.xg7plugins.api.module.Module;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
+import com.xg7plugins.api.server.NetworkMessenger;
+import com.xg7plugins.api.server.ServerConnector;
+import com.xg7plugins.api.server.ServerInfo;
 import com.xg7plugins.api.tasks.PlatformScheduler;
 import com.xg7plugins.api.text.Text;
 import com.xg7plugins.api.text.TextProvider;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Collection;
-import java.util.Collections;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
+import java.util.stream.Collectors;
 
 public interface Platform {
 
     PlatformType getPlatformType();
     PlatformAdapter getPlatformAdapter();
+
+    ServerInfo getServerInfo();
+    ServerInfo getDefaultServerInfo();
+    void setServerInfo(ServerInfo serverInfo);
+
+    ServerConnector getServerConnector();
+    NetworkMessenger getNetworkMessenger();
 
     CommandRegistrar getCommandRegistrar();
     EventBus getEventBus();
@@ -64,6 +72,20 @@ public interface Platform {
     void broadcastMessage(Text text, boolean processActor);
     default void broadcastMessage(Text text) {
         broadcastMessage(text, false);
+    }
+
+    default void broadcastAdmins(Text text, boolean processActor) {
+        List<CommandActor> actors = new ArrayList<>();
+        actors.add(getConsoleActor());
+        actors.addAll(getOnlinePlayers().stream().filter(CommandActor::isOp).collect(Collectors.toSet()));
+        actors.forEach(a -> {
+            if (processActor && a.isPlayer()) text.processFor(getCore().getHost(), a);
+            a.sendMessage(text);
+        });
+    }
+
+    default void broadcastAdmins(Text text) {
+        broadcastAdmins(text, false);
     }
 
     static Platform getInstance() {

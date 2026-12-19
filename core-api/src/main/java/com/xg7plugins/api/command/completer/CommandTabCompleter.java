@@ -1,5 +1,6 @@
 package com.xg7plugins.api.command.completer;
 
+import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.command.CommandManager;
 import com.xg7plugins.api.command.argument.ArgumentResolver;
@@ -20,7 +21,7 @@ public class CommandTabCompleter {
     public List<String> completeRootCommands(CommandActor actor, String currentInput) {
         if (currentInput == null) return Collections.emptyList();
 
-        String lowerInput = currentInput.toLowerCase();
+        String lowerInput = StringCases.toLowerCase(currentInput);
 
         List<String> rootCandidates = commandManager.getRootCommands().values().stream()
                 .distinct()
@@ -36,16 +37,16 @@ public class CommandTabCompleter {
         rootCandidates = applyProcessors(actor, null, null, rootCandidates);
 
         return rootCandidates.stream()
-                .filter(name -> name != null && name.toLowerCase().startsWith(lowerInput))
+                .filter(name -> name != null && StringCases.toLowerCase(name).startsWith(lowerInput))
                 .distinct()
                 .sorted(Comparator
-                        .<String, Boolean>comparing(name -> !name.toLowerCase().startsWith(lowerInput))
+                        .<String, Boolean>comparing(name -> !StringCases.toLowerCase(name).startsWith(lowerInput))
                         .thenComparing(String.CASE_INSENSITIVE_ORDER))
                 .collect(Collectors.toList());
     }
 
     public List<String> complete(CommandActor actor, String rootLabel, String[] args) {
-        CommandNode current = commandManager.getRootCommands().get(rootLabel.toLowerCase());
+        CommandNode current = commandManager.getRootCommands().get(StringCases.toLowerCase(rootLabel));
         if (current == null) {
             return Collections.emptyList();
         }
@@ -105,7 +106,7 @@ public class CommandTabCompleter {
         }
 
         return candidates.stream()
-                .filter(s -> s != null && s.toLowerCase().startsWith(rawCurrentInput.toLowerCase()))
+                .filter(s -> s != null && StringCases.toLowerCase(s).startsWith(StringCases.toLowerCase(rawCurrentInput)))
                 .distinct()
                 .collect(Collectors.toList());
     }
@@ -142,7 +143,7 @@ public class CommandTabCompleter {
         if (arg.getSuggestions() != null && !arg.getSuggestions().isEmpty()) return arg.getSuggestions();
 
         if (arg.getSuggestionProviderID() != null && !arg.getSuggestionProviderID().isEmpty()) {
-            Function<CommandActor, Collection<String>> provider = commandManager.getSuggestionProviders().get(arg.getSuggestionProviderID().toLowerCase());
+            Function<CommandActor, Collection<String>> provider = commandManager.getSuggestionProviders().get(StringCases.toLowerCase(arg.getSuggestionProviderID()));
             if (provider != null) {
                 Collection<String> provided = provider.apply(actor);
                 return provided != null ? provided : Collections.emptyList();

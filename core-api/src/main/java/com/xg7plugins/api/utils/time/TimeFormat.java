@@ -1,7 +1,7 @@
 package com.xg7plugins.api.utils.time;
 
+import com.xg7plugins.api.utils.StringCases;
 import lombok.AllArgsConstructor;
-import lombok.Setter;
 
 import java.util.*;
 import java.util.function.BiFunction;
@@ -75,14 +75,39 @@ public enum TimeFormat {
      */
     private final BiFunction<Long, List<String>, String> formatter;
 
-    @Setter
-    private static Map<TimeFormat, String> TIME_PLACEHOLDERS = new HashMap<TimeFormat, String>() {{
-        put(MILLISECONDS, "ms");
-        put(SECONDS, "s");
-        put(MINUTES, "m");
-        put(HOURS, "h");
-        put(DAYS, "d");
-    }};
+    private static final Map<TimeFormat, String> DEFAULT_TIME_PLACEHOLDERS = createDefaultPlaceholders();
+    private static volatile Map<TimeFormat, String> timePlaceholders = DEFAULT_TIME_PLACEHOLDERS;
+
+    private static Map<TimeFormat, String> createDefaultPlaceholders() {
+        Map<TimeFormat, String> defaults = new EnumMap<>(TimeFormat.class);
+        defaults.put(MILLISECONDS, "ms");
+        defaults.put(SECONDS, "s");
+        defaults.put(MINUTES, "m");
+        defaults.put(HOURS, "h");
+        defaults.put(DAYS, "d");
+        return Collections.unmodifiableMap(defaults);
+    }
+
+    public static void setTimePlaceholders(Map<TimeFormat, String> placeholders) {
+        Map<TimeFormat, String> configured = new EnumMap<>(TimeFormat.class);
+        configured.putAll(DEFAULT_TIME_PLACEHOLDERS);
+        if (placeholders != null) {
+            placeholders.forEach((format, value) -> {
+                if (format != null && value != null && !value.trim().isEmpty()) {
+                    configured.put(format, value);
+                }
+            });
+        }
+        timePlaceholders = Collections.unmodifiableMap(configured);
+    }
+
+    public static Map<TimeFormat, String> getTimePlaceholders() {
+        return timePlaceholders;
+    }
+
+    public static void resetTimePlaceholders() {
+        timePlaceholders = DEFAULT_TIME_PLACEHOLDERS;
+    }
 
     /**
      * Formats a time duration according to this format's specification.
@@ -92,12 +117,12 @@ public enum TimeFormat {
      * @return A formatted string representation of the time duration
      */
     public String format(long time) {
-
         List<String> placeholders = new ArrayList<>();
 
-        String thisName = this.name();
-
-        for (String name : thisName.split("_")) placeholders.add(TIME_PLACEHOLDERS.getOrDefault(TimeFormat.valueOf(name), name));
+        for (String unit : this.name().split("_")) {
+            TimeFormat format = TimeFormat.valueOf(unit);
+            placeholders.add(timePlaceholders.getOrDefault(format, StringCases.toLowerCase(unit)));
+        }
 
         return formatter.apply(time, placeholders);
     }

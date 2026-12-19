@@ -28,7 +28,7 @@ public class PluginKey {
 
     @Override
     public String toString() {
-        return (plugin.id() + ":" + key).toLowerCase();
+        return StringCases.toLowerCase(plugin.id() + ":" + key);
     }
 
     @Override
@@ -37,7 +37,10 @@ public class PluginKey {
     }
 
     public static PluginKey of(String pluginKey) {
-        if (!pluginKey.toLowerCase().equals(pluginKey)) {
+
+        if (pluginKey == null) return null;
+
+        if (!StringCases.toLowerCase(pluginKey).equals(pluginKey)) {
             throw new IllegalArgumentException(pluginKey + " is not a valid plugin key");
         }
 

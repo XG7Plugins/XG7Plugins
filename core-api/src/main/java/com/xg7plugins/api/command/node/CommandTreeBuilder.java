@@ -1,5 +1,6 @@
 package com.xg7plugins.api.command.node;
 
+import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.command.*;
 import com.xg7plugins.api.command.annotation.*;
@@ -46,10 +47,10 @@ public class CommandTreeBuilder {
         CommandNode root = new CommandNode(info.id(), plugin, info.description(), info.permission(), rClass);
         root.addAliases(info.aliases());
         root.getConditions().addAll(extractConditions(rClass.getAnnotations(), conditionMap));
+        root.getConditions().addAll(globalConditions);
 
-        if (!shouldRegister(plugin, root, globalConditions)) {
-            plugin.getPluginLogger().info("commands",
-                    "Skipped §e/" + info.id() + " §7(a registration condition refused it).");
+        if (!shouldRegister(plugin, root)) {
+            plugin.getPluginLogger().info("commands", "Skipped §e/" + info.id() + " §7(a registration condition refused it).");
             return null;
         }
 
@@ -162,8 +163,10 @@ public class CommandTreeBuilder {
             CommandNode subCommandRoot = new CommandNode(subInfo.id(), plugin, subInfo.description(), subInfo.permission(), subClass);
             subCommandRoot.addAliases(subInfo.aliases());
             subCommandRoot.getConditions().addAll(extractConditions(subClass.getAnnotations(), conditionMap));
+            subCommandRoot.getConditions().addAll(globalConditions);
 
-            if (!shouldRegister(plugin, subCommandRoot, globalConditions)) {
+            if (!shouldRegister(plugin, subCommandRoot)) {
+                plugin.getPluginLogger().info("commands", "Skipped §e/" + subCommandRoot.getFullSyntax() + " §7(a registration condition refused it).");
                 continue;
             }
 
@@ -192,7 +195,10 @@ public class CommandTreeBuilder {
                 next = new CommandNode(segment, plugin, desc, perm, rClass);
                 current.addChild(next);
 
-                if (!shouldRegister(plugin, next, globalConditions)) {
+                next.getConditions().addAll(globalConditions);
+
+                if (!shouldRegister(plugin, next)) {
+                    plugin.getPluginLogger().info("commands", "Skipped §e/" + next.getFullSyntax() + " §7(a registration condition refused it).");
                     current.getChildren().remove(next.getId());
                     current.getPrimaryChildren().remove(next);
                     return null;
@@ -378,7 +384,7 @@ public class CommandTreeBuilder {
                 syntaxStart = i;
                 break;
             }
-            path.add(token.toLowerCase());
+            path.add(StringCases.toLowerCase(token));
         }
 
         String rawSyntax = syntaxStart < tokens.length
@@ -388,13 +394,8 @@ public class CommandTreeBuilder {
         return new ParsedHeader(path, rawSyntax);
     }
 
-    private boolean shouldRegister(Plugin plugin, CommandNode node, List<CommandCondition> conditions) {
-        for (CommandCondition condition : conditions) {
-            if (!condition.shouldRegister(plugin, node)) {
-                return false;
-            }
-        }
-        return true;
+    private boolean shouldRegister(Plugin plugin, CommandNode node) {
+        return node.getConditions().stream().allMatch(c -> c.shouldRegister(plugin, node));
     }
 
     private List<SubCommand> getSubCommands(ReflectionObject rObject) {

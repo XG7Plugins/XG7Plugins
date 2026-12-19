@@ -1,5 +1,6 @@
 package com.xg7plugins.api.tasks;
 
+import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
 import com.xg7plugins.api.services.countdown.CountdownService;
@@ -26,16 +27,23 @@ public class TaskManager {
     private PlatformScheduler platformScheduler;
 
     private final Map<String, ExecutorService> executors = new ConcurrentHashMap<>();
-    private final ScheduledExecutorService defaultScheduledExecutor;
+    private ScheduledExecutorService defaultScheduledExecutor;
 
     private final Map<PluginKey, ScheduledTask> activeTasks = new ConcurrentHashMap<>();
     private final Map<PluginKey, RegisteredTimerTask> timerTasks = new ConcurrentHashMap<>();
 
-    public TaskManager(PlatformScheduler platformScheduler, int corePoolSize) {
+    public TaskManager(PlatformScheduler platformScheduler) {
         this.platformScheduler = platformScheduler;
-        this.defaultScheduledExecutor = Executors.newScheduledThreadPool(Math.max(1, corePoolSize));
+        resizeDefaultPool(Math.max(1, Runtime.getRuntime().availableProcessors()));
 
         registerDefaultExecutors();
+    }
+
+    public void resizeDefaultPool(int corePoolSize) {
+        int threads = Math.max(1, corePoolSize);
+        ScheduledExecutorService old = this.defaultScheduledExecutor;
+        this.defaultScheduledExecutor = Executors.newScheduledThreadPool(threads);
+        if (old != null) old.shutdown();
     }
 
     private void registerDefaultExecutors() {
@@ -47,17 +55,17 @@ public class TaskManager {
 
     public void registerExecutor(String name, ExecutorService executor) {
         if (name == null || executor == null) return;
-        executors.put(name.toLowerCase(), executor);
+        executors.put(StringCases.toLowerCase(name), executor);
     }
 
     public ExecutorService getExecutor(String name) {
         if (name == null || name.trim().isEmpty()) return defaultScheduledExecutor;
-        return executors.getOrDefault(name.toLowerCase(), defaultScheduledExecutor);
+        return executors.getOrDefault(StringCases.toLowerCase(name), defaultScheduledExecutor);
     }
 
     public void removeExecutor(String name) {
         if (name == null) return;
-        ExecutorService removed = executors.remove(name.toLowerCase());
+        ExecutorService removed = executors.remove(StringCases.toLowerCase(name));
         if (removed != null) {
             removed.shutdown();
         }
@@ -235,8 +243,11 @@ public class TaskManager {
 
     }
 
-    public void startTimerTask(Plugin plugin, String id) {
-        RegisteredTimerTask entry = timerTasks.get(PluginKey.of(plugin, id));
+    public void startTimerTask(PluginKey key) {
+        if (key == null) return;
+        Plugin plugin = key.getPlugin();
+
+        RegisteredTimerTask entry = timerTasks.get(key);
         if (entry == null || entry.isRunning()) return;
 
         Scheduled meta = entry.meta;
@@ -269,15 +280,64 @@ public class TaskManager {
                 Parser.LONG.convert(meta.period()),
                 t -> entry.action.run()
         );
-
     }
 
-    public void cancelTimerTask(Plugin plugin, String id) {
-        RegisteredTimerTask entry = timerTasks.get(PluginKey.of(plugin, id));
+
+    public void startTimerTask(Plugin plugin, String id) {
+        startTimerTask(PluginKey.of(plugin, id));
+    }
+
+    public void startTimerTask(String pluginKey) {
+        startTimerTask(PluginKey.of(pluginKey));
+    }
+
+    public void cancelTimerTask(PluginKey key) {
+        RegisteredTimerTask entry = key == null ? null : timerTasks.get(key);
         if (entry != null && entry.handle != null) {
             entry.handle.cancel();
             entry.handle = null;
         }
+    }
+
+    public void cancelTimerTask(Plugin plugin, String id) {
+        cancelTimerTask(PluginKey.of(plugin, id));
+    }
+
+    public void cancelTimerTask(String pluginKey) {
+        cancelTimerTask(PluginKey.of(pluginKey));
+    }
+
+    public void deleteTimerTask(PluginKey key) {
+        if (key == null) return;
+        RegisteredTimerTask entry = timerTasks.remove(key);
+        if (entry != null && entry.handle != null) {
+            entry.handle.cancel();
+            entry.handle = null;
+        }
+    }
+
+    public void deleteTimerTask(Plugin plugin, String id) {
+        deleteTimerTask(PluginKey.of(plugin, id));
+    }
+
+    public void deleteTimerTask(String pluginKey) {
+        deleteTimerTask(PluginKey.of(pluginKey));
+    }
+
+    public RegisteredTimerTask getTimerTask(PluginKey key) {
+        return key == null ? null : timerTasks.get(key);
+    }
+
+    public RegisteredTimerTask getTimerTask(Plugin plugin, String id) {
+        return getTimerTask(PluginKey.of(plugin, id));
+    }
+
+    public RegisteredTimerTask getTimerTask(String pluginKey) {
+        return getTimerTask(PluginKey.of(pluginKey));
+    }
+
+    public boolean containsTimerTask(PluginKey key) {
+        return key != null && timerTasks.containsKey(key);
     }
 
     public void reloadTimerTasks(Plugin plugin) {
@@ -341,11 +401,12 @@ public class TaskManager {
                 .collect(Collectors.toSet());
     }
 
-    private static class RegisteredTimerTask {
-        final Plugin plugin;
-        final Scheduled meta;
-        final Runnable action;
-        ScheduledTask handle;
+    @Getter
+    public static class RegisteredTimerTask {
+        private final Plugin plugin;
+        private final Scheduled meta;
+        private final Runnable action;
+        private ScheduledTask handle;
 
         RegisteredTimerTask(Plugin plugin, Scheduled meta, Runnable action) {
             this.plugin = plugin;
@@ -353,8 +414,16 @@ public class TaskManager {
             this.action = action;
         }
 
-        boolean isRunning() {
+        public String getId() {
+            return meta.id();
+        }
+
+        public boolean isRunning() {
             return handle != null && !handle.isCancelled() && handle.getState() == TaskState.RUNNING;
+        }
+
+        public TaskState getTaskState() {
+            return isRunning() ? TaskState.RUNNING : TaskState.IDLE;
         }
     }
 

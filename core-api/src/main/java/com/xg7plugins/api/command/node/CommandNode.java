@@ -1,5 +1,6 @@
 package com.xg7plugins.api.command.node;
 
+import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.command.condition.CommandCondition;
 import com.xg7plugins.api.plugin.Plugin;
 import com.xg7plugins.api.utils.reflection.ReflectionClass;
@@ -29,7 +30,7 @@ public class CommandNode {
     private final Map<String, Object> metadataMap = new HashMap<>();
 
     public CommandNode(String id, Plugin plugin, String description, String permission, ReflectionClass holderClass) {
-        this.id = id.toLowerCase();
+        this.id = StringCases.toLowerCase(id);
         this.plugin = plugin;
         this.description = description;
         this.permission = permission;
@@ -43,7 +44,7 @@ public class CommandNode {
             this.primaryChildren.add(child);
         }
         for (String alias : child.getAliases()) {
-            this.children.put(alias.toLowerCase(), child);
+            this.children.put(StringCases.toLowerCase(alias), child);
         }
     }
 
@@ -53,7 +54,7 @@ public class CommandNode {
             this.primaryChildren.add(rootCmd);
         }
         for (String alias : rootCmd.getAliases()) {
-            this.children.put(alias.toLowerCase(), rootCmd);
+            this.children.put(StringCases.toLowerCase(alias), rootCmd);
         }
     }
 
@@ -73,11 +74,11 @@ public class CommandNode {
     }
 
     public void registerChildAlias(String alias, CommandNode child) {
-        this.children.put(alias.toLowerCase(), child);
+        this.children.put(StringCases.toLowerCase(alias), child);
     }
 
     public Optional<CommandNode> getChild(String name) {
-        return Optional.ofNullable(children.get(name.toLowerCase()));
+        return Optional.ofNullable(children.get(StringCases.toLowerCase(name)));
     }
 
     public void addCondition(CommandCondition condition) {

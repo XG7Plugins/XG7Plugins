@@ -34,10 +34,8 @@ public class WarmupProcessor implements CommandProcessor {
         WarmupState warmupState = (WarmupState) result;
 
         CommandActor actor = context.getActor();
-        if (!(actor instanceof PlatformPlayer)) {
-            return;
-        }
-        PlatformPlayer player = (PlatformPlayer) actor;
+        if (!actor.isPlayer()) return;
+        PlatformPlayer player = actor.asPlayer();
 
         Plugin plugin = context.getPlugin();
         String key = buildKey(player, warmupState.getId());

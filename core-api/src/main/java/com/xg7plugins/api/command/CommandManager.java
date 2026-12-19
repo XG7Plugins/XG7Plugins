@@ -1,5 +1,6 @@
 package com.xg7plugins.api.command;
 
+import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.actor.OfflinePlatformPlayer;
 import com.xg7plugins.api.actor.PlatformPlayer;
@@ -127,7 +128,7 @@ public class CommandManager {
 
         rootCommands.put(root.getId(), root);
         for (String alias : root.getAliases()) {
-            rootCommands.put(alias.toLowerCase(), root);
+            rootCommands.put(StringCases.toLowerCase(alias), root);
         }
 
         if (mainCommandNode != null) mainCommandNode.attachRoot(root);
@@ -142,15 +143,25 @@ public class CommandManager {
     }
 
     public void registerSuggestionProvider(String key, Supplier<Collection<String>> provider) {
-        suggestionProviders.put(key.toLowerCase(), actor -> provider.get());
+        suggestionProviders.put(StringCases.toLowerCase(key), actor -> provider.get());
     }
 
     public void registerSuggestionProvider(String key, Function<CommandActor, Collection<String>> provider) {
-        suggestionProviders.put(key.toLowerCase(), provider);
+        suggestionProviders.put(StringCases.toLowerCase(key), provider);
     }
 
     public void registerSuggestionProcessor(SuggestionProcessor processor) {
         suggestionProcessors.add(processor);
+    }
+
+    public void unregisterCondition(CommandCondition condition) {
+        if (condition == null) return;
+        commandConditions.values().removeIf(existing -> existing == condition);
+        globalConditions.remove(condition);
+    }
+
+    public void unregisterSuggestionProcessor(SuggestionProcessor processor) {
+        suggestionProcessors.remove(processor);
     }
 
     public void initMainCommand(MainCommand mainCommand) {
@@ -173,7 +184,7 @@ public class CommandManager {
         }
 
         rootCommands.put(mainCommandNode.getId(), mainCommandNode);
-        for (String alias : mainCommandNode.getAliases()) rootCommands.put(alias.toLowerCase(), mainCommandNode);
+        for (String alias : mainCommandNode.getAliases()) rootCommands.put(StringCases.toLowerCase(alias), mainCommandNode);
 
         plugin.getPlatform().getCommandRegistrar().register(plugin, mainCommandNode);
     }

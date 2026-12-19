@@ -25,6 +25,9 @@ dependencies {
     implementation project(':core-api')
     implementation project(':core-platform-spigot')
     implementation project(':modules:cache')
+    implementation project(':modules:config')
+    implementation project(':modules:database')
+    implementation project(':modules:lang')
 
     runtimeOnly project(':core-platform-folia')
 

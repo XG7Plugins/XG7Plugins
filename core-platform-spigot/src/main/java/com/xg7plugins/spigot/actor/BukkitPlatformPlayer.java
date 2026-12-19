@@ -50,6 +50,11 @@ public class BukkitPlatformPlayer implements PlatformPlayer {
     }
 
     @Override
+    public boolean isOp() {
+        return handle.isOp();
+    }
+
+    @Override
     public void sendMessage(Text text) {
         //TODO: Version adapter
         handle.sendMessage(text.getText());

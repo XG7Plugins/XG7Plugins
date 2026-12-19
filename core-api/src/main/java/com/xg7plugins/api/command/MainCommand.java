@@ -1,5 +1,6 @@
 package com.xg7plugins.api.command;
 
+import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.command.annotation.*;
 import com.xg7plugins.api.command.annotation.arguments.Guloso;
@@ -12,6 +13,7 @@ import com.xg7plugins.api.command.node.CommandNode;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
 import com.xg7plugins.api.plugin.ReloadCause;
+import com.xg7plugins.api.text.Text;
 import lombok.RequiredArgsConstructor;
 
 import java.util.List;
@@ -33,13 +35,13 @@ public class MainCommand implements Command {
             return CommandState.FINE;
         }
 
-        CommandNode rootNode = plugin.getCommandManager().getRootCommands().get(plugin.getMetadata().mainCommandName().toLowerCase());
+        CommandNode rootNode = plugin.getCommandManager().getRootCommands().get(StringCases.toLowerCase(plugin.getMetadata().mainCommandName()));
         return helpSender.sendHelp(actor, rootNode, query);
     }
 
     @SubcommandInfo(value = "reload [cause]")
     public CommandState onReload(CommandActor actor, @SuggestFrom("reload_causes") String rawCause) {
-        if (!actor.hasPermission(CorePlugin.get().getHost().id().toLowerCase() + ".command.reload") || !actor.hasPermission(plugin.id().toLowerCase() + ".command.reload")) {
+        if (!actor.hasPermission(StringCases.toLowerCase(CorePlugin.get().getHost().id()) + ".command.reload") || !actor.hasPermission(StringCases.toLowerCase(plugin.id()) + ".command.reload")) {
             return CommandState.NO_PERMISSION;
         }
 
@@ -50,19 +52,20 @@ public class MainCommand implements Command {
         }
 
         CorePlugin.get().reloadPlugin(plugin, cause);
+        Text.send(plugin, actor, "&aPlugin reloaded!");
         return CommandState.FINE;
     }
 
     @SubcommandInfo(value = "audit [action]", description = "Shows or toggles the command audit log")
     public CommandState onAudit(CommandActor actor, @Suggestions({"on", "off", "clear"}) String action) {
-        if (!actor.hasPermission(plugin.id().toLowerCase() + ".command.audit")) {
+        if (!actor.hasPermission(StringCases.toLowerCase(plugin.id()) + ".command.audit")) {
             return CommandState.NO_PERMISSION;
         }
 
         CommandAuditLog auditLog = plugin.getCommandManager().getAuditLog();
 
         if (action != null && !action.isEmpty()) {
-            switch (action.toLowerCase()) {
+            switch (StringCases.toLowerCase(action)) {
                 case "on":
                 case "enable":
                     auditLog.setEnabled(true);

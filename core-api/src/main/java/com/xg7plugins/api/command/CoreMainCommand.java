@@ -1,11 +1,13 @@
 package com.xg7plugins.api.command;
 
+import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.command.annotation.SubcommandInfo;
 import com.xg7plugins.api.command.annotation.arguments.SuggestFrom;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
 import com.xg7plugins.api.plugin.ReloadCause;
+import com.xg7plugins.api.text.Text;
 
 public class CoreMainCommand extends MainCommand {
 
@@ -19,7 +21,7 @@ public class CoreMainCommand extends MainCommand {
     @SubcommandInfo(value = "reload <plugin> [cause]")
     public CommandState onReload(CommandActor actor, Plugin plugin, @SuggestFrom("reload_causes") String rawCause) {
 
-        if (!actor.hasPermission(corePlugin.getHost().id().toLowerCase() + ".command.reload") || !actor.hasPermission(plugin.id().toLowerCase() + ".command.reload")) {
+        if (!actor.hasPermission(StringCases.toLowerCase(corePlugin.getHost().id()) + ".command.reload") || !actor.hasPermission(StringCases.toLowerCase(plugin.id()) + ".command.reload")) {
             return CommandState.NO_PERMISSION;
         }
 
@@ -30,6 +32,7 @@ public class CoreMainCommand extends MainCommand {
         }
 
         CorePlugin.get().reloadPlugin(plugin, cause);
+        Text.send(plugin, actor, "&aPlugin &b" + plugin.id() + " &areloaded!");
         return CommandState.FINE;
     }
 }

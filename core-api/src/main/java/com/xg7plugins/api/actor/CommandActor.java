@@ -7,6 +7,7 @@ public interface CommandActor {
 
     String getName();
     boolean hasPermission(String permission);
+    boolean isOp();
 
     void sendMessage(Text text);
     default void sendMessage(String text) {

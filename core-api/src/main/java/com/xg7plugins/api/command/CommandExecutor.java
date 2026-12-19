@@ -1,5 +1,6 @@
 package com.xg7plugins.api.command;
 
+import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.command.argument.ArgumentParseException;
 import com.xg7plugins.api.command.argument.ArgumentResolver;
@@ -23,7 +24,7 @@ public class CommandExecutor {
     private final CommandManager commandManager;
 
     public void execute(CommandActor actor, String label, String[] args) {
-        CommandNode current = commandManager.getRootCommands().get(label.toLowerCase());
+        CommandNode current = commandManager.getRootCommands().get(StringCases.toLowerCase(label));
         if (current == null) {
             CommandState.COMMAND_NOT_FOUND.send(actor);
             return;
@@ -181,8 +182,7 @@ public class CommandExecutor {
     }
 
     public boolean canBeSuggested(CommandActor actor, CommandNode node) {
-        if (node.getPermission() != null && !node.getPermission().isEmpty()
-                && !actor.hasPermission(node.getPermission())) {
+        if (lacksPermission(actor, node)) {
             return false;
         }
 
@@ -201,10 +201,22 @@ public class CommandExecutor {
         return node.getCommandMethods().stream().noneMatch(cm -> getMethodPreProcessState(actor, node, cm).isError());
     }
 
+    private boolean lacksPermission(CommandActor actor, CommandNode node) {
+        for (CommandNode current = node; current != null; current = current.getParent()) {
+            if (current.getPermission() != null && !current.getPermission().isEmpty()
+                    && !actor.hasPermission(current.getPermission())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public CommandState getPreProcessState(CommandActor actor, CommandNode node) {
-        if (node.getPermission() != null && !node.getPermission().isEmpty()
-                && !actor.hasPermission(node.getPermission())) {
-            return CommandState.NO_PERMISSION;
+        for (CommandNode current = node; current != null; current = current.getParent()) {
+            if (current.getPermission() != null && !current.getPermission().isEmpty()
+                    && !actor.hasPermission(current.getPermission())) {
+                return CommandState.NO_PERMISSION;
+            }
         }
 
         for (CommandCondition condition : commandManager.getGlobalConditions()) {

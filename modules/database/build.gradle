@@ -1,0 +1,36 @@
+plugins {
+    id 'java'
+    id 'com.gradleup.shadow' version '8.3.11'
+}
+
+group = 'com.xg7plugins.modules'
+version = rootProject.version
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    compileOnly project(':core-api')
+    compileOnly project(':modules:cache')
+
+    implementation 'com.zaxxer:HikariCP:4.0.3'
+    implementation 'com.mysql:mysql-connector-j:9.3.0'
+    implementation 'org.mariadb.jdbc:mariadb-java-client:3.4.1'
+    implementation 'org.xerial:sqlite-jdbc:3.45.3.0'
+    implementation 'com.h2database:h2:2.2.224'
+
+    testImplementation project(':core-api')
+    testImplementation project(':modules:cache')
+    testImplementation platform('org.junit:junit-bom:5.10.0')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('assemble') {
+    dependsOn(tasks.named('shadowJar'))
+}
+
+test {
+    useJUnitPlatform()
+}

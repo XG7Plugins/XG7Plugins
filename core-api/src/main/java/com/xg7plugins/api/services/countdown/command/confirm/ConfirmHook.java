@@ -1,5 +1,6 @@
 package com.xg7plugins.api.services.countdown.command.confirm;
 
+import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.command.node.CommandMethod;
 import com.xg7plugins.api.command.node.CommandNode;
 import com.xg7plugins.api.command.node.CommandRegistrationHook;
@@ -28,7 +29,7 @@ public class ConfirmHook implements CommandRegistrationHook {
 
         if (!node.getChild(confirm.confirmSubcommand()).isPresent()) {
             CommandNode confirmNode = new CommandNode(
-                    confirm.confirmSubcommand().toLowerCase(), plugin,
+                    StringCases.toLowerCase(confirm.confirmSubcommand()), plugin,
                     confirmConfigs.confirmDescription,
                     node.getPermission(),
                     ConfirmActionHandler.getHolderClass());
@@ -44,7 +45,7 @@ public class ConfirmHook implements CommandRegistrationHook {
 
         if (!node.getChild(confirm.cancelSubcommand()).isPresent()) {
             CommandNode cancelNode = new CommandNode(
-                    confirm.cancelSubcommand().toLowerCase(), plugin,
+                    StringCases.toLowerCase(confirm.cancelSubcommand()), plugin,
                     confirmConfigs.cancelDescription,
                     node.getPermission(),
                     ConfirmActionHandler.getHolderClass());

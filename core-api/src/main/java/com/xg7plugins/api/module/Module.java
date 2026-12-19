@@ -19,11 +19,9 @@ public interface Module {
         return Collections.emptySet();
     }
 
-
     default Set<String> getSoftDependencies() {
         return Collections.emptySet();
     }
-
 
     default boolean canBeEnabled(CorePlugin core) {
         return true;

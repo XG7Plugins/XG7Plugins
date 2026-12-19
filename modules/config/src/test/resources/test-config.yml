@@ -1,0 +1,9 @@
+config-version: 2
+name: default
+timeout: 5s
+nested:
+  value: 42
+  new-key: hello
+list:
+  - one
+  - two

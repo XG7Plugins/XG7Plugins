@@ -1,5 +1,6 @@
 package com.xg7plugins.spigot.command;
 
+import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.command.CommandManager;
 import com.xg7plugins.api.command.CommandRegistrar;
 import com.xg7plugins.api.command.node.CommandNode;
@@ -55,7 +56,7 @@ public class BukkitCommandRegistrar implements CommandRegistrar {
 
         command.setAliases(resolveAliases(plugin, root));
 
-        String fallbackPrefix = plugin.id().toLowerCase();
+        String fallbackPrefix = StringCases.toLowerCase(plugin.id());
         boolean registered = map.register(fallbackPrefix, command);
 
         registeredCommands
@@ -149,7 +150,7 @@ public class BukkitCommandRegistrar implements CommandRegistrar {
         return aliases.stream()
                 .filter(alias -> alias != null && !alias.isEmpty())
                 .filter(alias -> !alias.equalsIgnoreCase(root.getId()))
-                .map(String::toLowerCase)
+                .map(StringCases::toLowerCase)
                 .distinct()
                 .collect(Collectors.toList());
     }

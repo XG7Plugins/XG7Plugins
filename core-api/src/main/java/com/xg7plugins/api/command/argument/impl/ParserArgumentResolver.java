@@ -1,5 +1,6 @@
 package com.xg7plugins.api.command.argument.impl;
 
+import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.command.CommandState;
 import com.xg7plugins.api.command.argument.ArgumentParseException;
@@ -24,7 +25,7 @@ public class ParserArgumentResolver<T> implements ArgumentResolver<T> {
             }
             return parser.convert(input);
         }catch (Exception e) {
-            throw new ArgumentParseException(input, CommandState.typeError(input, parser.name().toLowerCase()));
+            throw new ArgumentParseException(input, CommandState.typeError(input, StringCases.toLowerCase(parser.name())));
         }
     }
 

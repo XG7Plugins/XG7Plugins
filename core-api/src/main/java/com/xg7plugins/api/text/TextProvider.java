@@ -1,5 +1,6 @@
 package com.xg7plugins.api.text;
 
+import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.platform.Platform;
 import com.xg7plugins.api.text.processor.TextProcessor;
 import com.xg7plugins.api.text.sender.SenderTag;
@@ -23,7 +24,7 @@ public class TextProvider {
     private final Platform platform;
 
     public void registerSender(TextSender sender) {
-        textSenders.put(sender.getID().toUpperCase(Locale.ROOT), sender);
+        textSenders.put(StringCases.toUpperCase(sender.getID()), sender);
     }
     public TextSender getSender(String name) {
         return textSenders.get(name);
@@ -38,5 +39,9 @@ public class TextProvider {
     public void registerProcessor(TextProcessor processor) {
         textProcessors.add(processor);
         textProcessors.sort(Comparator.comparingInt(TextProcessor::priority));
+    }
+
+    public void unregisterProcessor(TextProcessor processor) {
+        textProcessors.remove(processor);
     }
 }

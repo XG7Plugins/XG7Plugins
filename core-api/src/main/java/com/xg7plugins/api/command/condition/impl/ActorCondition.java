@@ -16,18 +16,18 @@ public class ActorCondition implements CommandCondition {
 
         if (commandMethod != null) {
             if (commandMethod.getMethod().hasAnnotation(OnlyConsole.class)) {
-                return actor instanceof PlatformPlayer ? CommandState.IS_A_PLAYER : CommandState.FINE;
+                return actor.isPlayer() ? CommandState.IS_A_PLAYER : CommandState.FINE;
             }
             if (commandMethod.getMethod().hasAnnotation(OnlyPlayer.class)) {
-                return !(actor instanceof PlatformPlayer) ? CommandState.NOT_A_PLAYER : CommandState.FINE;
+                return !actor.isPlayer() ? CommandState.NOT_A_PLAYER : CommandState.FINE;
             }
         }
 
         if (node.getHolderClass() != null) {
-            if (node.getHolderClass().hasAnnotation(OnlyPlayer.class) && !(actor instanceof PlatformPlayer)) {
+            if (node.getHolderClass().hasAnnotation(OnlyPlayer.class) && !actor.isPlayer()) {
                 return CommandState.NOT_A_PLAYER;
             }
-            if (node.getHolderClass().hasAnnotation(OnlyConsole.class) && actor instanceof PlatformPlayer) {
+            if (node.getHolderClass().hasAnnotation(OnlyConsole.class) && actor.isPlayer()) {
                 return CommandState.IS_A_PLAYER;
             }
         }

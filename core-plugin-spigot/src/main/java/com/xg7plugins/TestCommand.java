@@ -1,5 +1,6 @@
 package com.xg7plugins;
 
+import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.actor.PlatformPlayer;
 import com.xg7plugins.api.command.Command;
@@ -430,7 +431,7 @@ public class TestCommand implements Command {
             String key,
             @Guloso String value
     ) {
-        switch (action.toLowerCase()) {
+        switch (StringCases.toLowerCase(action)) {
             case "put":
                 if (key == null || value == null || value.isEmpty()) {
                     return CommandState.syntaxError("/testcmd cache put <key> <value>");

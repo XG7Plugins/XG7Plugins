@@ -9,6 +9,7 @@ import com.xg7plugins.api.tasks.ScheduledTask;
 import com.xg7plugins.api.utils.PluginLogger;
 
 import java.io.File;
+import java.io.InputStream;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -19,9 +20,12 @@ public interface Plugin {
     PluginMetadata getMetadata();
 
     Platform getPlatform();
-    File getDataFolder();
     Object getHandle();
     PluginLogger getPluginLogger();
+
+    File getDataFolder();
+    InputStream getResource(String name);
+    void saveResource(String path, boolean replace);
 
     CommandManager getCommandManager();
 

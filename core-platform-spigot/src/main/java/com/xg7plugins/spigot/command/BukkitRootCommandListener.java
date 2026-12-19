@@ -1,5 +1,6 @@
 package com.xg7plugins.spigot.command;
 
+import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.command.CommandManager;
 import com.xg7plugins.api.command.node.CommandNode;
@@ -36,10 +37,10 @@ public class BukkitRootCommandListener implements Listener {
         CommandActor actor = BukkitPlatformAdapter.wrapPlayer(event.getPlayer());
         Set<String> allowedRoots = new HashSet<>(manager.getTabCompleter().completeRootCommands(actor, ""));
         Set<String> allPluginLabels = collectAllPluginLabels(manager);
-        String prefix = plugin.id().toLowerCase() + ":";
+        String prefix = StringCases.toLowerCase(plugin.id()) + ":";
 
         event.getCommands().removeIf(cmd -> {
-            String lower = cmd.toLowerCase();
+            String lower = StringCases.toLowerCase(cmd);
             if (!allPluginLabels.contains(lower)) return false;
 
             String stripped = lower.startsWith(prefix) ? lower.substring(prefix.length()) : lower;
@@ -62,14 +63,14 @@ public class BukkitRootCommandListener implements Listener {
         String currentInput = buffer.startsWith("/") ? buffer.substring(1) : buffer;
 
         Set<String> allPluginLabels = collectAllPluginLabels(manager);
-        String prefix = plugin.id().toLowerCase() + ":";
+        String prefix = StringCases.toLowerCase(plugin.id()) + ":";
 
         event.getCompletions().removeIf(s -> {
-            String clean = s.startsWith("/") ? s.substring(1).toLowerCase() : s.toLowerCase();
+            String clean = s.startsWith("/") ? StringCases.toLowerCase(s.substring(1)) : StringCases.toLowerCase(s);
             return allPluginLabels.contains(clean);
         });
 
-        boolean hasPrefix = currentInput.toLowerCase().startsWith(prefix);
+        boolean hasPrefix = StringCases.toLowerCase(currentInput).startsWith(prefix);
         String lookupInput = hasPrefix ? currentInput.substring(prefix.length()) : currentInput;
 
         boolean keepSlash = !isConsole && (event.getCompletions().isEmpty() || event.getCompletions().get(0).startsWith("/"));
@@ -80,14 +81,14 @@ public class BukkitRootCommandListener implements Listener {
     }
 
     private Set<String> collectAllPluginLabels(CommandManager manager) {
-        String prefix = plugin.id().toLowerCase() + ":";
+        String prefix = StringCases.toLowerCase(plugin.id()) + ":";
         Set<String> labels = new HashSet<>();
         for (CommandNode root : manager.getRootCommands().values()) {
-            labels.add(root.getId().toLowerCase());
-            labels.add(prefix + root.getId().toLowerCase());
+            labels.add(StringCases.toLowerCase(root.getId()));
+            labels.add(prefix + StringCases.toLowerCase(root.getId()));
             for (String alias : root.getAliases()) {
-                labels.add(alias.toLowerCase());
-                labels.add(prefix + alias.toLowerCase());
+                labels.add(StringCases.toLowerCase(alias));
+                labels.add(prefix + StringCases.toLowerCase(alias));
             }
         }
         return labels;

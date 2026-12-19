@@ -24,7 +24,7 @@ public class BukkitEventBus implements EventBus {
     private final Map<Plugin, Set<RegisteredHandler>> registeredHandlers = new ConcurrentHashMap<>();
     private final Map<Class<?>, List<RegisteredHandler>> nativeEventHandlers = new ConcurrentHashMap<>();
     private final Map<Plugin, org.bukkit.event.Listener> bukkitHandlers = new ConcurrentHashMap<>();
-    private final Set<EventCondition> eventConditions = new HashSet<>();
+    private final Set<EventCondition> eventConditions = new TreeSet<>(Comparator.comparing(c -> c.getClass().getName()));
 
     @Override
     public Map<Plugin, Set<RegisteredHandler>> getRegisteredHandlers() {

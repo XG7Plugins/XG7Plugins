@@ -7,6 +7,9 @@ import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.actor.PlatformPlayer;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
+import com.xg7plugins.api.server.NetworkMessenger;
+import com.xg7plugins.api.server.ServerConnector;
+import com.xg7plugins.api.server.ServerInfo;
 import com.xg7plugins.api.tasks.PlatformScheduler;
 import com.xg7plugins.api.text.Text;
 import com.xg7plugins.api.text.TextProvider;
@@ -23,6 +26,7 @@ import com.xg7plugins.spigot.actor.BukkitOfflinePlatformPlayer;
 import com.xg7plugins.spigot.actor.BukkitPlayerRegistry;
 import com.xg7plugins.spigot.command.BukkitCommandRegistrar;
 import com.xg7plugins.spigot.event.BukkitEventBus;
+import com.xg7plugins.spigot.event.conditions.ConfigEventCondition;
 import com.xg7plugins.spigot.event.conditions.PermissionCondition;
 import com.xg7plugins.spigot.event.listener.BukkitConnectionListener;
 import com.xg7plugins.spigot.event.listener.BukkitCooldownListener;
@@ -31,8 +35,11 @@ import com.xg7plugins.spigot.text.processor.PlaceholderAPIProcessor;
 import com.xg7plugins.spigot.text.serializer.AdventureTextSerializer;
 import com.xg7plugins.spigot.text.serializer.LegacyTextSerializer;
 import com.xg7plugins.spigot.scheduler.BukkitPlatformScheduler;
+import com.xg7plugins.spigot.server.BukkitServerConnector;
+import com.xg7plugins.spigot.server.PlatformNetworkMessenger;
 import com.xg7plugins.spigot.utils.BukkitMetrics;
 import lombok.Getter;
+import lombok.Setter;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -57,9 +64,39 @@ public class BukkitPlatform implements Platform {
     private final BukkitCommandRegistrar commandRegistrar = new BukkitCommandRegistrar();
     private final BukkitPlatformScheduler scheduler = new BukkitPlatformScheduler(this);
 
+    @Setter
+    private volatile ServerInfo serverInfo;
+    private volatile ServerConnector serverConnector;
+    private volatile NetworkMessenger networkMessenger;
+
     @Override
     public PlatformType getPlatformType() {
         return PlatformType.PAPER_SPIGOT;
+    }
+
+    @Override
+    public ServerInfo getDefaultServerInfo() {
+        return new ServerInfo(Bukkit.getServer().getName(), Bukkit.getIp(), Bukkit.getPort(), getPlatformType());
+    }
+
+    @Override
+    public ServerConnector getServerConnector() {
+        if (serverConnector == null && core != null && core.getHost() != null) {
+            serverConnector = new BukkitServerConnector(core.getHost().getHandle(JavaPlugin.class));
+        }
+        return serverConnector;
+    }
+
+    @Override
+    public NetworkMessenger getNetworkMessenger() {
+        if (networkMessenger == null) {
+            synchronized (this) {
+                if (networkMessenger == null) {
+                    networkMessenger = new PlatformNetworkMessenger(this);
+                }
+            }
+        }
+        return networkMessenger;
     }
 
     @Override
@@ -84,6 +121,9 @@ public class BukkitPlatform implements Platform {
     @Override
     public void onPluginDisable(Plugin plugin) {
         commandRegistrar.unregisterAll(plugin);
+        if (core != null && core.isHost(plugin) && networkMessenger != null) {
+            networkMessenger.shutdown();
+        }
     }
 
     @Override
@@ -141,12 +181,14 @@ public class BukkitPlatform implements Platform {
 
         core.getPluginLogger().info("load", "Registering platform listeners...");
         eventBus.registerListener(core.getHost(), new BukkitConnectionListener(playerRegistry));
-
-        core.getPluginLogger().info("load", "Registering warmup listener...");
         eventBus.registerListener(core.getHost(), new BukkitWarmupListener(this));
-
-        core.getPluginLogger().info("load", "Registering cooldown listener...");
         eventBus.registerListener(core.getHost(), new BukkitCooldownListener(this));
+
+        core.getPluginLogger().info("load", "Registering listener conditions...");
+        if (core.getModule("config").isPresent()) eventBus.registerEventCondition(new ConfigEventCondition());
+
+        core.getPluginLogger().info("load", "Initializing server connector...");
+        serverConnector = new BukkitServerConnector(core.getHost().getHandle(JavaPlugin.class));
     }
 
     @Override
@@ -154,6 +196,12 @@ public class BukkitPlatform implements Platform {
         plugin.getPluginLogger().info("load", "Loading metrics...");
 
         BukkitMetrics.loadBukkitMetrics(plugin.getHandle(JavaPlugin.class), plugin.getMetadata().metricsId());
+    }
+
+    @Override
+    public void onPluginEnable(Plugin plugin) {
+        if (core == null || !core.isHost(plugin)) return;
+        if (!core.getModule("config").isPresent()) return;
     }
 
     @Override

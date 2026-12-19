@@ -1,5 +1,6 @@
 package com.xg7plugins.api.plugin;
 
+import com.xg7plugins.api.utils.StringCases;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -79,7 +80,10 @@ public class ReloadCause {
     }
 
     public static void registerGlobalCause(ReloadCause cause) {
-        globalCauses.add(cause);
+        if (cause == null) return;
+        if (!containsGlobalCause(cause.getName())) {
+            globalCauses.add(cause);
+        }
     }
 
     public static boolean containsGlobalCause(String name) {
@@ -95,7 +99,7 @@ public class ReloadCause {
      * @return The corresponding ReloadCause instance, or null if not found
      */
     public static ReloadCause of(Plugin plugin, String name) {
-        switch (name.toUpperCase()) {
+        switch (StringCases.toUpperCase(name)) {
             case "ALL":
                 return ReloadCause.ALL;
             case "EVENTS":
@@ -116,7 +120,7 @@ public class ReloadCause {
     }
 
     public static ReloadCause of(String name) {
-        switch (name.toUpperCase()) {
+        switch (StringCases.toUpperCase(name)) {
             case "ALL":
                 return ReloadCause.ALL;
             case "EVENTS":

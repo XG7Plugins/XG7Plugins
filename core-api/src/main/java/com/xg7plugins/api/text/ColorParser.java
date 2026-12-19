@@ -1,5 +1,6 @@
 package com.xg7plugins.api.text;
 
+import com.xg7plugins.api.utils.StringCases;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -98,7 +99,7 @@ public final class ColorParser {
 
         while (matcher.find()) {
             boolean isClosing = "/".equals(matcher.group(1));
-            String tagName = matcher.group(2).toLowerCase();
+            String tagName = StringCases.toLowerCase(matcher.group(2));
             String arg = matcher.group(3);
 
             String replacement = resolveTagToLegacy(isClosing, tagName, arg, supportHex);
@@ -129,11 +130,11 @@ public final class ColorParser {
             if (arg.startsWith("#") && arg.length() == 7) {
                 return formatHex(arg.substring(1), supportHex);
             }
-            return TAG_TO_LEGACY.get(arg.toLowerCase());
+            return TAG_TO_LEGACY.get(StringCases.toLowerCase(arg));
         }
 
         if (tagName.equals("gradient") && arg != null) {
-            String firstColor = arg.split(":")[0].toLowerCase();
+            String firstColor = StringCases.toLowerCase(arg.split(":")[0]);
             if (firstColor.startsWith("#") && firstColor.length() == 7) {
                 return formatHex(firstColor.substring(1), supportHex);
             }
@@ -270,7 +271,7 @@ public final class ColorParser {
         Matcher matcher = AMPERSAND_CODE.matcher(input);
         StringBuffer sb = new StringBuffer(input.length());
         while (matcher.find()) {
-            matcher.appendReplacement(sb, "§" + matcher.group(1).toLowerCase());
+            matcher.appendReplacement(sb, "§" + StringCases.toLowerCase(matcher.group(1)));
         }
         matcher.appendTail(sb);
         return sb.toString();

@@ -1,4 +1,6 @@
-package com.xg7plugins.api.event.handlers;
+package com.xg7plugins.modules.config.hooks;
+
+import com.xg7plugins.modules.config.command.ConfigValueCheck;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -12,8 +14,9 @@ public @interface ConfiguredHandler {
     boolean runOnlyOnEnabledWorlds() default false;
     boolean runOnlyOnEnabledRegions() default false;
 
-    String configName() default "";
-    String enabledPath() default "";
+    ConfigValueCheck value() default @ConfigValueCheck(
+            configName = "",
+            path = ""
+    );
 
 }
-
