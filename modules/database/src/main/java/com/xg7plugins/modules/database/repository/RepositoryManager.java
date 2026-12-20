@@ -11,23 +11,22 @@ import java.util.stream.Collectors;
 
 public class RepositoryManager {
 
-    private final Map<Class<? extends Repository>, Repository> repositories = new ConcurrentHashMap<>();
+    private final Map<Class<? extends Repository>, Repository<?, ?>> repositories = new ConcurrentHashMap<>();
 
     public void registerRepository(Repository<?, ?> repository) {
         if (repository == null) return;
         repositories.put(repository.getClass(), repository);
     }
 
-    @SuppressWarnings("unchecked")
     public <ID, T extends Entity<?>, U extends Repository<ID, T>> U getRepository(Class<U> repositoryClass) {
         return repositoryClass.cast(repositories.get(repositoryClass));
     }
 
-    public List<Repository> getAllRepositories() {
+    public List<Repository<?, ?>> getAllRepositories() {
         return new ArrayList<>(repositories.values());
     }
 
-    public List<Repository> getAllRepositoriesByPlugin(Plugin plugin) {
+    public List<Repository<?, ?>> getAllRepositoriesByPlugin(Plugin plugin) {
         if (plugin == null) return new ArrayList<>();
         return repositories.values().stream()
                 .filter(repository -> repository.getPlugin() != null

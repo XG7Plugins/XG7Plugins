@@ -1,7 +1,7 @@
 package com.xg7plugins.api.command.node;
 
 import com.xg7plugins.api.command.argument.CommandArg;
-import com.xg7plugins.api.command.condition.CommandCondition;
+import com.xg7plugins.api.command.condition.CommandExecutionCondition;
 import com.xg7plugins.api.command.processor.CommandProcessor;
 import com.xg7plugins.api.utils.reflection.ReflectionClass;
 import com.xg7plugins.api.utils.reflection.ReflectionMethod;
@@ -17,15 +17,15 @@ public class CommandMethod {
     private final ReflectionClass holderClass;
     private ReflectionMethod method;
 
-    private final List<CommandCondition> conditions = new ArrayList<>();
+    private final List<CommandExecutionCondition> executionConditions = new ArrayList<>();
     private final List<CommandArg> args = new ArrayList<>();
     private final List<CommandProcessor> processors = new ArrayList<>();
     private final Map<String, Object> metadataMap = new HashMap<>();
 
     private String rawSyntax;
 
-    public void addCondition(CommandCondition condition) {
-        this.conditions.add(condition);
+    public void addExecutionCondition(CommandExecutionCondition condition) {
+        this.executionConditions.add(condition);
     }
 
     public long getRequiredArgsCount() {

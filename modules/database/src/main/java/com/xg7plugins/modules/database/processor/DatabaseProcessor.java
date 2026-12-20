@@ -196,10 +196,10 @@ public class DatabaseProcessor {
         }
     }
 
-    public boolean exists(Plugin plugin, Class<? extends Entity> table, Object id) {
+    public boolean exists(Plugin plugin, Class<? extends Entity<?>> table, Object id) {
         if (plugin == null || table == null || id == null) return false;
 
-        if (databaseManager.containsCachedEntity(plugin, id.toString()).join()) {
+        if (databaseManager.containsCachedEntity(plugin, table, id).join()) {
             return true;
         }
 

@@ -15,7 +15,7 @@ import com.xg7plugins.modules.config.bind.DebugConfigApplier;
 import com.xg7plugins.modules.config.core.CoreConfig;
 import com.xg7plugins.modules.config.core.RedisConfigBind;
 import com.xg7plugins.modules.config.file.ConfigFile;
-import com.xg7plugins.modules.config.hooks.ConfigCommandCondition;
+import com.xg7plugins.modules.config.hooks.ConfigCommandNodeProcessor;
 import com.xg7plugins.modules.config.hooks.ConfigEventCondition;
 import lombok.Getter;
 
@@ -141,7 +141,7 @@ public class ConfigModule implements Module {
 
     private void registerCommandHooks(CorePlugin core) {
 
-        core.getHost().getCommandManager().registerCondition(new ConfigCommandCondition());
+        core.getHost().getCommandManager().registerNodeProcessor(new ConfigCommandNodeProcessor());
     }
 
     private void registerEventHooks(CorePlugin core) {

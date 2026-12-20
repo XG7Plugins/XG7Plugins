@@ -1,7 +1,7 @@
 package com.xg7plugins.api.command.node;
 
 import com.xg7plugins.api.utils.StringCases;
-import com.xg7plugins.api.command.condition.CommandCondition;
+import com.xg7plugins.api.command.condition.CommandExecutionCondition;
 import com.xg7plugins.api.plugin.Plugin;
 import com.xg7plugins.api.utils.reflection.ReflectionClass;
 import lombok.Data;
@@ -25,7 +25,8 @@ public class CommandNode {
     private final List<CommandNode> primaryChildren = new ArrayList<>();
     private final List<CommandMethod> commandMethods = new ArrayList<>();
 
-    private final List<CommandCondition> conditions = new ArrayList<>();
+    private final List<CommandNodeProcessor> nodeProcessors = new ArrayList<>();
+    private final List<CommandExecutionCondition> executionConditions = new ArrayList<>();
 
     private final Map<String, Object> metadataMap = new HashMap<>();
 
@@ -81,8 +82,12 @@ public class CommandNode {
         return Optional.ofNullable(children.get(StringCases.toLowerCase(name)));
     }
 
-    public void addCondition(CommandCondition condition) {
-        this.conditions.add(condition);
+    public void addNodeProcessor(CommandNodeProcessor processor) {
+        this.nodeProcessors.add(processor);
+    }
+
+    public void addExecutionCondition(CommandExecutionCondition condition) {
+        this.executionConditions.add(condition);
     }
 
     public boolean isRoot() {

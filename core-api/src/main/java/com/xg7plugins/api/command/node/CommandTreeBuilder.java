@@ -7,11 +7,12 @@ import com.xg7plugins.api.command.annotation.*;
 import com.xg7plugins.api.command.annotation.arguments.Guloso;
 import com.xg7plugins.api.command.annotation.arguments.SuggestFrom;
 import com.xg7plugins.api.command.annotation.arguments.Suggestions;
-import com.xg7plugins.api.command.annotation.conditions.CommandConditionLink;
+import com.xg7plugins.api.command.annotation.conditions.CommandExecutionConditionLink;
 import com.xg7plugins.api.command.annotation.hooks.CommandRegistrationHookLink;
+import com.xg7plugins.api.command.annotation.processors.CommandNodeProcessorLink;
 import com.xg7plugins.api.command.annotation.processors.CommandProcessorLink;
 import com.xg7plugins.api.command.argument.CommandArg;
-import com.xg7plugins.api.command.condition.CommandCondition;
+import com.xg7plugins.api.command.condition.CommandExecutionCondition;
 import com.xg7plugins.api.command.processor.CommandProcessor;
 import com.xg7plugins.api.plugin.Plugin;
 import com.xg7plugins.api.utils.reflection.ReflectionClass;
@@ -25,8 +26,9 @@ import java.util.*;
 public class CommandTreeBuilder {
 
     public CommandNode build(Plugin plugin, Command command,
-                             Map<Class<? extends CommandCondition>, CommandCondition> conditionMap,
-                             List<CommandCondition> globalConditions,
+                             Map<Class<? extends CommandNodeProcessor>, CommandNodeProcessor> nodeProcessorMap,
+                             List<CommandNodeProcessor> globalNodeProcessors,
+                             Map<Class<? extends CommandExecutionCondition>, CommandExecutionCondition> executionConditionMap,
                              Map<Class<? extends CommandRegistrationHook>, CommandRegistrationHook> hooks,
                              Map<Class<? extends CommandProcessor>, CommandProcessor> processorMap) {
 
@@ -46,23 +48,26 @@ public class CommandTreeBuilder {
 
         CommandNode root = new CommandNode(info.id(), plugin, info.description(), info.permission(), rClass);
         root.addAliases(info.aliases());
-        root.getConditions().addAll(extractConditions(rClass.getAnnotations(), conditionMap));
-        root.getConditions().addAll(globalConditions);
+        root.getNodeProcessors().addAll(extractNodeProcessors(rClass.getAnnotations(), nodeProcessorMap));
+        root.getNodeProcessors().addAll(globalNodeProcessors);
+        root.getExecutionConditions().addAll(extractExecutionConditions(rClass.getAnnotations(), executionConditionMap));
 
-        if (!shouldRegister(plugin, root)) {
-            plugin.getPluginLogger().info("commands", "Skipped §e/" + info.id() + " §7(a registration condition refused it).");
+        if (!processNode(plugin, root)) {
+            plugin.getPluginLogger().info("commands", "Skipped §e/" + info.id() + " §7(a node processor refused it).");
             return null;
         }
 
-        populateNode(plugin, root, rClass, rObject, conditionMap, globalConditions, hooks, processorMap);
+        populateNode(plugin, root, rClass, rObject, nodeProcessorMap, globalNodeProcessors,
+                executionConditionMap, hooks, processorMap);
 
         return root;
     }
 
     public CommandNode buildDynamic(Plugin plugin, Command commandInstance,
                                     String id, String description, String permission, List<String> aliases,
-                                    Map<Class<? extends CommandCondition>, CommandCondition> conditionMap,
-                                    List<CommandCondition> globalConditions,
+                                    Map<Class<? extends CommandNodeProcessor>, CommandNodeProcessor> nodeProcessorMap,
+                                    List<CommandNodeProcessor> globalNodeProcessors,
+                                    Map<Class<? extends CommandExecutionCondition>, CommandExecutionCondition> executionConditionMap,
                                     Map<Class<? extends CommandRegistrationHook>, CommandRegistrationHook> hooks,
                                     Map<Class<? extends CommandProcessor>, CommandProcessor> processorMap) {
         ReflectionClass rClass = ReflectionClass.of(commandInstance.getClass());
@@ -70,20 +75,30 @@ public class CommandTreeBuilder {
 
         CommandNode root = new CommandNode(id, plugin, description, permission, rClass);
         root.addAliases(aliases);
-        root.getConditions().addAll(extractConditions(rClass.getAnnotations(), conditionMap));
+        root.getNodeProcessors().addAll(extractNodeProcessors(rClass.getAnnotations(), nodeProcessorMap));
+        root.getNodeProcessors().addAll(globalNodeProcessors);
+        root.getExecutionConditions().addAll(extractExecutionConditions(rClass.getAnnotations(), executionConditionMap));
 
-        populateNode(plugin, root, rClass, rObject, conditionMap, globalConditions, hooks, processorMap);
+        if (!processNode(plugin, root)) {
+            plugin.getPluginLogger().info("commands", "Skipped §e/" + id + " §7(a node processor refused it).");
+            return null;
+        }
+
+        populateNode(plugin, root, rClass, rObject, nodeProcessorMap, globalNodeProcessors,
+                executionConditionMap, hooks, processorMap);
 
         return root;
     }
 
     private void populateNode(Plugin plugin, CommandNode node, ReflectionClass rClass, ReflectionObject instance,
-                              Map<Class<? extends CommandCondition>, CommandCondition> conditionMap,
-                              List<CommandCondition> globalConditions,
+                              Map<Class<? extends CommandNodeProcessor>, CommandNodeProcessor> nodeProcessorMap,
+                              List<CommandNodeProcessor> globalNodeProcessors,
+                              Map<Class<? extends CommandExecutionCondition>, CommandExecutionCondition> executionConditionMap,
                               Map<Class<? extends CommandRegistrationHook>, CommandRegistrationHook> hooks,
                               Map<Class<? extends CommandProcessor>, CommandProcessor> processorMap) {
 
-        Collection<CommandCondition> classConditions = extractConditions(rClass.getAnnotations(), conditionMap);
+        Collection<CommandExecutionCondition> classExecutionConditions =
+                extractExecutionConditions(rClass.getAnnotations(), executionConditionMap);
         Collection<CommandRegistrationHook> classHooks = extractHooks(rClass.getAnnotations(), hooks);
         Collection<CommandProcessor> classProcessors = extractProcessors(rClass.getAnnotations(), processorMap);
 
@@ -101,11 +116,11 @@ public class CommandTreeBuilder {
 
                 CommandMethod exec = new CommandMethod(rClass, method, syntax);
                 exec.getArgs().addAll(parseArguments(method, syntax));
-                exec.getConditions().addAll(mergeConditions(method.getAnnotations(), classConditions, conditionMap));
+                exec.getExecutionConditions().addAll(mergeExecutionConditions(method.getAnnotations(), classExecutionConditions, executionConditionMap));
                 exec.getProcessors().addAll(mergeProcessors(method.getAnnotations(), classProcessors, processorMap));
 
                 node.addMethod(exec);
-                runHooks(plugin, node, exec, method.getAnnotations(), classHooks, hooks);
+                runHooks(plugin, node, exec, method.getAnnotations(), classHooks, hooks, globalNodeProcessors);
                 continue;
             }
 
@@ -117,15 +132,15 @@ public class CommandTreeBuilder {
                 if (subHeader.path.isEmpty()) {
                     CommandMethod exec = new CommandMethod(rClass, method, subHeader.rawSyntax);
                     exec.getArgs().addAll(parseArguments(method, subHeader.rawSyntax));
-                    exec.getConditions().addAll(mergeConditions(method.getAnnotations(), classConditions, conditionMap));
+                    exec.getExecutionConditions().addAll(mergeExecutionConditions(method.getAnnotations(), classExecutionConditions, executionConditionMap));
                     exec.getProcessors().addAll(mergeProcessors(method.getAnnotations(), classProcessors, processorMap));
 
                     node.addMethod(exec);
-                    runHooks(plugin, node, exec, method.getAnnotations(), classHooks, hooks);
+                    runHooks(plugin, node, exec, method.getAnnotations(), classHooks, hooks, globalNodeProcessors);
                     continue;
                 }
 
-                CommandNode childNode = resolveOrCreatePath(plugin, node, subHeader.path, subInfo, rClass, globalConditions);
+                CommandNode childNode = resolveOrCreatePath(plugin, node, subHeader.path, subInfo, rClass, globalNodeProcessors);
                 if (childNode == null) {
                     continue;
                 }
@@ -140,11 +155,11 @@ public class CommandTreeBuilder {
 
                 CommandMethod exec = new CommandMethod(rClass, method, subHeader.rawSyntax);
                 exec.getArgs().addAll(parseArguments(method, subHeader.rawSyntax));
-                exec.getConditions().addAll(mergeConditions(method.getAnnotations(), classConditions, conditionMap));
+                exec.getExecutionConditions().addAll(mergeExecutionConditions(method.getAnnotations(), classExecutionConditions, executionConditionMap));
                 exec.getProcessors().addAll(mergeProcessors(method.getAnnotations(), classProcessors, processorMap));
 
                 childNode.addMethod(exec);
-                runHooks(plugin, childNode, exec, method.getAnnotations(), classHooks, hooks);
+                runHooks(plugin, childNode, exec, method.getAnnotations(), classHooks, hooks, globalNodeProcessors);
             }
         }
 
@@ -162,15 +177,17 @@ public class CommandTreeBuilder {
 
             CommandNode subCommandRoot = new CommandNode(subInfo.id(), plugin, subInfo.description(), subInfo.permission(), subClass);
             subCommandRoot.addAliases(subInfo.aliases());
-            subCommandRoot.getConditions().addAll(extractConditions(subClass.getAnnotations(), conditionMap));
-            subCommandRoot.getConditions().addAll(globalConditions);
+            subCommandRoot.getNodeProcessors().addAll(extractNodeProcessors(subClass.getAnnotations(), nodeProcessorMap));
+            subCommandRoot.getNodeProcessors().addAll(globalNodeProcessors);
+            subCommandRoot.getExecutionConditions().addAll(extractExecutionConditions(subClass.getAnnotations(), executionConditionMap));
 
-            if (!shouldRegister(plugin, subCommandRoot)) {
-                plugin.getPluginLogger().info("commands", "Skipped §e/" + subCommandRoot.getFullSyntax() + " §7(a registration condition refused it).");
+            if (!processNode(plugin, subCommandRoot)) {
+                plugin.getPluginLogger().info("commands", "Skipped §e/" + subCommandRoot.getFullSyntax() + " §7(a node processor refused it).");
                 continue;
             }
 
-            populateNode(plugin, subCommandRoot, subClass, subObj, conditionMap, globalConditions, hooks, processorMap);
+            populateNode(plugin, subCommandRoot, subClass, subObj, nodeProcessorMap, globalNodeProcessors,
+                    executionConditionMap, hooks, processorMap);
 
             node.addChild(subCommandRoot);
             for (String alias : subInfo.aliases()) node.registerChildAlias(alias, subCommandRoot);
@@ -179,7 +196,7 @@ public class CommandTreeBuilder {
 
     private CommandNode resolveOrCreatePath(Plugin plugin, CommandNode root, List<String> path,
                                             SubcommandInfo subInfo, ReflectionClass rClass,
-                                            List<CommandCondition> globalConditions) {
+                                            List<CommandNodeProcessor> globalNodeProcessors) {
         CommandNode current = root;
 
         for (int i = 0; i < path.size(); i++) {
@@ -195,12 +212,13 @@ public class CommandTreeBuilder {
                 next = new CommandNode(segment, plugin, desc, perm, rClass);
                 current.addChild(next);
 
-                next.getConditions().addAll(globalConditions);
+                next.getNodeProcessors().addAll(globalNodeProcessors);
 
-                if (!shouldRegister(plugin, next)) {
-                    plugin.getPluginLogger().info("commands", "Skipped §e/" + next.getFullSyntax() + " §7(a registration condition refused it).");
-                    current.getChildren().remove(next.getId());
-                    current.getPrimaryChildren().remove(next);
+                if (!processNode(plugin, next)) {
+                    plugin.getPluginLogger().info("commands", "Skipped §e/" + next.getFullSyntax() + " §7(a node processor refused it).");
+                    final CommandNode refused = next;
+                    current.getChildren().values().removeIf(child -> child == refused);
+                    current.getPrimaryChildren().removeIf(child -> child == refused);
                     return null;
                 }
             } else if (isLeaf) {
@@ -221,13 +239,49 @@ public class CommandTreeBuilder {
     private void runHooks(Plugin plugin, CommandNode node, CommandMethod exec,
                           Annotation[] methodAnnotations,
                           Collection<CommandRegistrationHook> classHooks,
-                          Map<Class<? extends CommandRegistrationHook>, CommandRegistrationHook> hooks) {
+                          Map<Class<? extends CommandRegistrationHook>, CommandRegistrationHook> hooks,
+                          List<CommandNodeProcessor> globalNodeProcessors) {
         Set<CommandRegistrationHook> merged = new LinkedHashSet<>(extractHooks(methodAnnotations, hooks));
         merged.addAll(classHooks);
 
         for (CommandRegistrationHook hook : merged) {
+            Set<CommandNode> before = Collections.newSetFromMap(new IdentityHashMap<>());
+            before.addAll(node.getPrimaryChildren());
+
             hook.onRegister(plugin, node, exec);
+
+            for (CommandNode child : new ArrayList<>(node.getPrimaryChildren())) {
+                if (before.contains(child)) continue;
+                processHookChild(plugin, node, child, globalNodeProcessors);
+            }
         }
+    }
+
+    private void processHookChild(Plugin plugin, CommandNode parent, CommandNode child,
+                                  List<CommandNodeProcessor> globalNodeProcessors) {
+        child.getNodeProcessors().addAll(globalNodeProcessors);
+
+        for (CommandExecutionCondition condition : parent.getExecutionConditions()) {
+            if (!child.getExecutionConditions().contains(condition)) {
+                child.getExecutionConditions().add(condition);
+            }
+        }
+
+        if (processNode(plugin, child)) return;
+
+        plugin.getPluginLogger().info("commands",
+                "Skipped §e/" + child.getFullSyntax() + " §7(created by a registration hook, refused by a node processor).");
+        parent.getChildren().values().removeIf(existing -> existing == child);
+        parent.getPrimaryChildren().removeIf(existing -> existing == child);
+    }
+
+    private boolean processNode(Plugin plugin, CommandNode node) {
+        for (CommandNodeProcessor processor : node.getNodeProcessors()) {
+            if (!processor.process(plugin, node)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private Collection<CommandRegistrationHook> extractHooks(Annotation[] annotations,
@@ -284,32 +338,55 @@ public class CommandTreeBuilder {
         return found;
     }
 
-    private List<CommandCondition> mergeConditions(Annotation[] methodAnnotations,
-                                                   Collection<CommandCondition> classConditions,
-                                                   Map<Class<? extends CommandCondition>, CommandCondition> conditionMap) {
-        Set<CommandCondition> merged = new LinkedHashSet<>(extractConditions(methodAnnotations, conditionMap));
+    private List<CommandExecutionCondition> mergeExecutionConditions(Annotation[] methodAnnotations,
+                                                                     Collection<CommandExecutionCondition> classConditions,
+                                                                     Map<Class<? extends CommandExecutionCondition>, CommandExecutionCondition> conditionMap) {
+        Set<CommandExecutionCondition> merged = new LinkedHashSet<>(extractExecutionConditions(methodAnnotations, conditionMap));
         merged.addAll(classConditions);
         return new ArrayList<>(merged);
     }
 
-    private Collection<CommandCondition> extractConditions(Annotation[] annotations,
-                                                           Map<Class<? extends CommandCondition>, CommandCondition> conditionMap) {
+    private Collection<CommandExecutionCondition> extractExecutionConditions(Annotation[] annotations,
+                                                                            Map<Class<? extends CommandExecutionCondition>, CommandExecutionCondition> conditionMap) {
         if (annotations == null || annotations.length == 0) {
             return Collections.emptyList();
         }
 
-        Set<CommandCondition> found = new LinkedHashSet<>();
+        Set<CommandExecutionCondition> found = new LinkedHashSet<>();
         for (Annotation annotation : annotations) {
-            CommandConditionLink meta = annotation instanceof CommandConditionLink
-                    ? (CommandConditionLink) annotation
-                    : annotation.annotationType().getAnnotation(CommandConditionLink.class);
+            CommandExecutionConditionLink meta = annotation instanceof CommandExecutionConditionLink
+                    ? (CommandExecutionConditionLink) annotation
+                    : annotation.annotationType().getAnnotation(CommandExecutionConditionLink.class);
 
             if (meta != null) {
-                CommandCondition condition = conditionMap.computeIfAbsent(
+                CommandExecutionCondition condition = conditionMap.computeIfAbsent(
                         meta.value(),
-                        clazz -> (CommandCondition) ReflectionClass.of(clazz).newInstance().getObject()
+                        clazz -> (CommandExecutionCondition) ReflectionClass.of(clazz).newInstance().getObject()
                 );
                 found.add(condition);
+            }
+        }
+        return found;
+    }
+
+    private Collection<CommandNodeProcessor> extractNodeProcessors(Annotation[] annotations,
+                                                                   Map<Class<? extends CommandNodeProcessor>, CommandNodeProcessor> nodeProcessorMap) {
+        if (annotations == null || annotations.length == 0) {
+            return Collections.emptyList();
+        }
+
+        Set<CommandNodeProcessor> found = new LinkedHashSet<>();
+        for (Annotation annotation : annotations) {
+            CommandNodeProcessorLink meta = annotation instanceof CommandNodeProcessorLink
+                    ? (CommandNodeProcessorLink) annotation
+                    : annotation.annotationType().getAnnotation(CommandNodeProcessorLink.class);
+
+            if (meta != null) {
+                CommandNodeProcessor processor = nodeProcessorMap.computeIfAbsent(
+                        meta.value(),
+                        clazz -> (CommandNodeProcessor) ReflectionClass.of(clazz).newInstance().getObject()
+                );
+                found.add(processor);
             }
         }
         return found;
@@ -392,10 +469,6 @@ public class CommandTreeBuilder {
                 : "";
 
         return new ParsedHeader(path, rawSyntax);
-    }
-
-    private boolean shouldRegister(Plugin plugin, CommandNode node) {
-        return node.getConditions().stream().allMatch(c -> c.shouldRegister(plugin, node));
     }
 
     private List<SubCommand> getSubCommands(ReflectionObject rObject) {

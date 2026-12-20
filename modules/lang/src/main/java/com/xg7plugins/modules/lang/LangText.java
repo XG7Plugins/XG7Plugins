@@ -27,9 +27,7 @@ public class LangText extends Text {
         }
 
         LangText text = new LangText(raw);
-        if (textForSender && actor != null) {
-            text.processFor(plugin, actor);
-        }
+        if (textForSender && actor != null) text.processFor(plugin, actor);
         return text;
     }
 

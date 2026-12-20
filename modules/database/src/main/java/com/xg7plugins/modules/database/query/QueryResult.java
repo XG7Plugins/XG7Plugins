@@ -141,7 +141,7 @@ public class QueryResult {
         }
 
         if (cache && id != null && databaseManager != null) {
-            databaseManager.cacheEntity(plugin, id.toString(), instance);
+            databaseManager.cacheEntity(plugin, clazz, id, instance);
         }
 
         return instance;

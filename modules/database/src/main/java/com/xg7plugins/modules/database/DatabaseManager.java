@@ -3,6 +3,7 @@ package com.xg7plugins.modules.database;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
 import com.xg7plugins.api.utils.PluginLogger;
+import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.utils.time.Time;
 import com.xg7plugins.modules.cache.Cache;
 import com.xg7plugins.modules.cache.CacheModule;
@@ -13,11 +14,12 @@ import com.xg7plugins.modules.database.connector.connectors.H2Connector;
 import com.xg7plugins.modules.database.connector.connectors.MariaDBConnector;
 import com.xg7plugins.modules.database.connector.connectors.MySQLConnector;
 import com.xg7plugins.modules.database.connector.connectors.SQLiteConnector;
-import com.xg7plugins.modules.database.repository.Repository;
-import com.xg7plugins.modules.database.repository.RepositoryManager;
 import com.xg7plugins.modules.database.entity.Entity;
+import com.xg7plugins.modules.database.entity.Table;
 import com.xg7plugins.modules.database.processor.DatabaseProcessor;
 import com.xg7plugins.modules.database.processor.TableCreator;
+import com.xg7plugins.modules.database.repository.Repository;
+import com.xg7plugins.modules.database.repository.RepositoryManager;
 import com.xg7plugins.modules.database.task.DatabaseKeepAlive;
 import lombok.Getter;
 import lombok.Setter;
@@ -42,7 +44,7 @@ public class DatabaseManager {
     private final Map<String, List<Class<? extends Entity<?>>>> pluginEntities = new ConcurrentHashMap<>();
 
     @Setter
-    private volatile Cache<String, Entity<?>> cachedEntities;
+    private volatile Cache<EntityCacheKey, Entity<?>> cachedEntities;
 
     @Setter
     private volatile CacheModule cacheModule;
@@ -68,8 +70,8 @@ public class DatabaseManager {
         cachedEntities = null;
     }
 
-    private Cache<String, Entity<?>> cache(Plugin plugin) {
-        Cache<String, Entity<?>> current = cachedEntities;
+    private Cache<EntityCacheKey, Entity<?>> cache(Plugin plugin) {
+        Cache<EntityCacheKey, Entity<?>> current = cachedEntities;
         if (current != null) return current;
 
         synchronized (this) {
@@ -295,34 +297,60 @@ public class DatabaseManager {
         core.getTaskManager().cancelTimerTask(core.getHost(), DatabaseKeepAlive.ID);
     }
 
-    public void cacheEntity(Plugin plugin, String id, Entity<?> entity) {
-        Cache<String, Entity<?>> cache = cache(plugin);
-        if (cache != null) cache.put(id, entity);
+    private String resolveTableName(Class<?> entityClass) {
+        Table table = entityClass.getAnnotation(Table.class);
+        return (table != null && !table.name().isEmpty())
+                ? table.name().toLowerCase(Locale.ROOT)
+                : StringCases.toSnakeCase(entityClass.getSimpleName());
     }
 
-    public void unCacheEntity(Plugin plugin, String id) {
-        Cache<String, Entity<?>> cache = cache(plugin);
-        if (cache != null) cache.remove(id);
+    private EntityCacheKey buildKey(Plugin plugin, Class<?> entityClass, Object id) {
+        return EntityCacheKey.of(plugin.id(), resolveTableName(entityClass), id);
     }
 
-    public <T extends Entity<?>> CompletableFuture<T> getCachedEntity(Plugin plugin, String id) {
-        Cache<String, Entity<?>> cache = cache(plugin);
-        if (cache == null) return CompletableFuture.completedFuture(null);
-        return cache.get(id).thenApply(entity -> {
+    public void cacheEntity(Plugin plugin, Class<? extends Entity<?>> entityClass, Object id, Entity<?> entity) {
+        Cache<EntityCacheKey, Entity<?>> cache = cache(plugin);
+        if (cache != null && plugin != null && entityClass != null && id != null) {
+            cache.put(buildKey(plugin, entityClass, id), entity);
+        }
+    }
+
+    public void cacheEntity(Plugin plugin, Object id, Entity<?> entity) {
+        if (entity == null) return;
+        @SuppressWarnings("unchecked")
+        Class<? extends Entity<?>> entityClass = (Class<? extends Entity<?>>) entity.getClass();
+        cacheEntity(plugin, entityClass, id, entity);
+    }
+
+    public void unCacheEntity(Plugin plugin, Class<? extends Entity<?>> entityClass, Object id) {
+        Cache<EntityCacheKey, Entity<?>> cache = cache(plugin);
+        if (cache != null && plugin != null && entityClass != null && id != null) {
+            cache.remove(buildKey(plugin, entityClass, id));
+        }
+    }
+
+    public <T extends Entity<?>> CompletableFuture<T> getCachedEntity(Plugin plugin, Class<T> entityClass, Object id) {
+        Cache<EntityCacheKey, Entity<?>> cache = cache(plugin);
+        if (cache == null || plugin == null || entityClass == null || id == null) {
+            return CompletableFuture.completedFuture(null);
+        }
+        return cache.get(buildKey(plugin, entityClass, id)).thenApply(entity -> {
             @SuppressWarnings("unchecked")
             T cached = (T) entity;
             return cached;
         });
     }
 
-    public CompletableFuture<Boolean> containsCachedEntity(Plugin plugin, String id) {
-        Cache<String, Entity<?>> cache = cache(plugin);
-        if (cache == null) return CompletableFuture.completedFuture(false);
-        return cache.containsKey(id);
+    public CompletableFuture<Boolean> containsCachedEntity(Plugin plugin, Class<? extends Entity<?>> entityClass, Object id) {
+        Cache<EntityCacheKey, Entity<?>> cache = cache(plugin);
+        if (cache == null || plugin == null || entityClass == null || id == null) {
+            return CompletableFuture.completedFuture(false);
+        }
+        return cache.containsKey(buildKey(plugin, entityClass, id));
     }
 
     public <T extends Entity<?>> CompletableFuture<List<T>> getAllCachedEntities(Class<T> entityClass) {
-        Cache<String, Entity<?>> cache = cache(null);
+        Cache<EntityCacheKey, Entity<?>> cache = cache(null);
         if (cache == null) return CompletableFuture.completedFuture(Collections.emptyList());
 
         return cache.asMap().thenApply(map -> {
@@ -341,8 +369,16 @@ public class DatabaseManager {
     }
 
     public CompletableFuture<Void> clearCache(Plugin plugin) {
-        Cache<String, Entity<?>> cache = cache(plugin);
-        if (cache == null) return CompletableFuture.completedFuture(null);
-        return cache.clear();
+        Cache<EntityCacheKey, Entity<?>> cache = cache(plugin);
+        if (cache == null || plugin == null) return CompletableFuture.completedFuture(null);
+
+        String pluginId = plugin.id();
+        return cache.asMap().thenAccept(map -> {
+            for (EntityCacheKey key : new ArrayList<>(map.keySet())) {
+                if (key.getPluginId().equals(pluginId)) {
+                    cache.remove(key);
+                }
+            }
+        });
     }
 }

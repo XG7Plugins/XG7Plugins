@@ -8,9 +8,6 @@ public final class StringCases {
     private static final Pattern LOWER_UPPER_BOUNDARY = Pattern.compile("([a-z0-9])([A-Z])");
     private static final Pattern ACRONYM_BOUNDARY = Pattern.compile("([A-Z]+)([A-Z][a-z])");
 
-    private StringCases() {
-    }
-
     public static String toLowerCase(String value) {
         return value == null ? null : value.toLowerCase(Locale.ROOT);
     }

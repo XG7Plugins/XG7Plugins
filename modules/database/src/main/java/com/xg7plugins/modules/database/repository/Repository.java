@@ -7,6 +7,8 @@ import com.xg7plugins.modules.database.entity.Entity;
 import com.xg7plugins.modules.database.query.Query;
 import com.xg7plugins.modules.database.query.Transaction;
 
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -30,7 +32,7 @@ public interface Repository<ID, T extends Entity<?>> {
 
         try {
             Transaction.createTransaction(plugin, entity, Transaction.Type.INSERT).process(manager);
-            manager.cacheEntity(plugin, entity.getID().toString(), entity);
+            manager.cacheEntity(plugin, getEntityClass(), entity.getID(), entity);
             plugin.getPluginLogger().info("database", "Added!");
             return true;
         } catch (Exception e) {
@@ -57,8 +59,8 @@ public interface Repository<ID, T extends Entity<?>> {
 
         plugin.getPluginLogger().info("database", "Getting " + getEntityClass().getSimpleName() + " with id " + id + "...");
 
-        if (manager.containsCachedEntity(plugin, id.toString()).join()) {
-            return (T) manager.getCachedEntity(plugin, id.toString()).join();
+        if (manager.containsCachedEntity(plugin, getEntityClass(), id).join()) {
+            return manager.getCachedEntity(plugin, getEntityClass(), id).join();
         }
 
         try {
@@ -101,7 +103,7 @@ public interface Repository<ID, T extends Entity<?>> {
 
         try {
             Transaction.update(plugin, entity).process(manager);
-            manager.cacheEntity(plugin, entity.getID().toString(), entity);
+            manager.cacheEntity(plugin, getEntityClass(), entity.getID(), entity);
             plugin.getPluginLogger().info("database", "Updated!");
             return true;
         } catch (Exception e) {
@@ -125,7 +127,7 @@ public interface Repository<ID, T extends Entity<?>> {
 
         try {
             Transaction.delete(plugin, entity).process(manager);
-            manager.unCacheEntity(plugin, entity.getID().toString());
+            manager.unCacheEntity(plugin, getEntityClass(), entity.getID());
             plugin.getPluginLogger().info("database", "Deleted!");
             return true;
         } catch (Exception e) {
@@ -139,5 +141,25 @@ public interface Repository<ID, T extends Entity<?>> {
 
     Plugin getPlugin();
 
-    Class<T> getEntityClass();
+    @SuppressWarnings("unchecked")
+    default Class<T> getEntityClass() {
+        Type superType = getClass().getGenericSuperclass();
+        if (superType instanceof ParameterizedType) {
+            ParameterizedType pt = (ParameterizedType) superType;
+            if (pt.getActualTypeArguments().length > 1) {
+                return (Class<T>) pt.getActualTypeArguments()[1];
+            }
+        }
+
+        for (Type iface : getClass().getGenericInterfaces()) {
+            if (iface instanceof ParameterizedType) {
+                ParameterizedType pt = (ParameterizedType) iface;
+                if (pt.getActualTypeArguments().length > 1) {
+                    return (Class<T>) pt.getActualTypeArguments()[1];
+                }
+            }
+        }
+
+        throw new IllegalStateException("Could not find Class<T> for " + getClass().getName() + ". Override it.");
+    }
 }

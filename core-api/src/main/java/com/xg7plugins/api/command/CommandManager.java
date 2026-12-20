@@ -9,7 +9,7 @@ import com.xg7plugins.api.command.argument.impl.*;
 import com.xg7plugins.api.command.audit.CommandAuditLog;
 import com.xg7plugins.api.command.completer.CommandTabCompleter;
 import com.xg7plugins.api.command.completer.SuggestionProcessor;
-import com.xg7plugins.api.command.condition.CommandCondition;
+import com.xg7plugins.api.command.condition.CommandExecutionCondition;
 import com.xg7plugins.api.command.help.HelpSender;
 import com.xg7plugins.api.command.node.*;
 import com.xg7plugins.api.command.processor.CommandProcessor;
@@ -38,8 +38,10 @@ public class CommandManager {
     private CommandNode mainCommandNode;
 
     private final Map<Class<?>, ArgumentResolver<?>> argumentResolvers = new HashMap<>();
-    private final Map<Class<? extends CommandCondition>, CommandCondition> commandConditions = new HashMap<>();
-    private final List<CommandCondition> globalConditions = new ArrayList<>();
+    private final Map<Class<? extends CommandNodeProcessor>, CommandNodeProcessor> nodeProcessorMap = new HashMap<>();
+    private final List<CommandNodeProcessor> globalNodeProcessors = new ArrayList<>();
+    private final Map<Class<? extends CommandExecutionCondition>, CommandExecutionCondition> executionConditionMap = new HashMap<>();
+    private final List<CommandExecutionCondition> globalExecutionConditions = new ArrayList<>();
     private final Map<Class<? extends CommandRegistrationHook>, CommandRegistrationHook> registrationHooks = new HashMap<>();
     private final Map<Class<? extends CommandProcessor>, CommandProcessor> executionProcessors = new HashMap<>();
     private final Map<String, Function<CommandActor, Collection<String>>> suggestionProviders = new HashMap<>();
@@ -105,13 +107,22 @@ public class CommandManager {
         return null;
     }
 
-    public void registerCondition(CommandCondition condition) {
-        commandConditions.put(condition.getClass(), condition);
+    public void registerNodeProcessor(CommandNodeProcessor processor) {
+        nodeProcessorMap.put(processor.getClass(), processor);
     }
 
-    public void registerGlobalCondition(CommandCondition condition) {
-        commandConditions.put(condition.getClass(), condition);
-        globalConditions.add(condition);
+    public void registerGlobalNodeProcessor(CommandNodeProcessor processor) {
+        nodeProcessorMap.put(processor.getClass(), processor);
+        globalNodeProcessors.add(processor);
+    }
+
+    public void registerExecutionCondition(CommandExecutionCondition condition) {
+        executionConditionMap.put(condition.getClass(), condition);
+    }
+
+    public void registerGlobalExecutionCondition(CommandExecutionCondition condition) {
+        executionConditionMap.put(condition.getClass(), condition);
+        globalExecutionConditions.add(condition);
     }
 
     public void registerCommandRegistrationHook(CommandRegistrationHook processor) {
@@ -119,7 +130,8 @@ public class CommandManager {
     }
 
     public boolean register(Command command) {
-        CommandNode root = treeBuilder.build(plugin, command, commandConditions, globalConditions, registrationHooks, executionProcessors);
+        CommandNode root = treeBuilder.build(plugin, command, nodeProcessorMap, globalNodeProcessors,
+                executionConditionMap, registrationHooks, executionProcessors);
         if (root == null) {
             plugin.getPluginLogger().info("commands",
                     "Command §e" + command.getClass().getSimpleName() + " §7was not built (skipped by builder).");
@@ -154,10 +166,16 @@ public class CommandManager {
         suggestionProcessors.add(processor);
     }
 
-    public void unregisterCondition(CommandCondition condition) {
+    public void unregisterNodeProcessor(CommandNodeProcessor processor) {
+        if (processor == null) return;
+        nodeProcessorMap.values().removeIf(existing -> existing == processor);
+        globalNodeProcessors.remove(processor);
+    }
+
+    public void unregisterExecutionCondition(CommandExecutionCondition condition) {
         if (condition == null) return;
-        commandConditions.values().removeIf(existing -> existing == condition);
-        globalConditions.remove(condition);
+        executionConditionMap.values().removeIf(existing -> existing == condition);
+        globalExecutionConditions.remove(condition);
     }
 
     public void unregisterSuggestionProcessor(SuggestionProcessor processor) {
@@ -172,11 +190,18 @@ public class CommandManager {
                 "Main command of " + plugin.id(),
                 "",
                 plugin.getMetadata().mainCommandAliases(),
-                commandConditions,
-                globalConditions,
+                nodeProcessorMap,
+                globalNodeProcessors,
+                executionConditionMap,
                 registrationHooks,
                 executionProcessors
         );
+
+        if (mainCommandNode == null) {
+            plugin.getPluginLogger().info("commands",
+                    "Main command §e/" + plugin.getMetadata().mainCommandName() + " §7was not built (skipped by builder).");
+            return;
+        }
 
 
         for (CommandNode existingRoot : new HashSet<>(rootCommands.values())) {

@@ -4,7 +4,7 @@ import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.command.argument.ArgumentParseException;
 import com.xg7plugins.api.command.argument.ArgumentResolver;
-import com.xg7plugins.api.command.condition.CommandCondition;
+import com.xg7plugins.api.command.condition.CommandExecutionCondition;
 import com.xg7plugins.api.command.argument.CommandArg;
 import com.xg7plugins.api.command.node.CommandMethod;
 import com.xg7plugins.api.command.node.CommandNode;
@@ -186,13 +186,13 @@ public class CommandExecutor {
             return false;
         }
 
-        for (CommandCondition condition : commandManager.getGlobalConditions()) {
-            CommandState state = condition.preProcessState(actor, node, null);
+        for (CommandExecutionCondition condition : commandManager.getGlobalExecutionConditions()) {
+            CommandState state = condition.test(actor, node, null);
             if (state.isError()) return false;
         }
 
-        for (CommandCondition condition : node.getConditions()) {
-            CommandState state = condition.preProcessState(actor, node, null);
+        for (CommandExecutionCondition condition : node.getExecutionConditions()) {
+            CommandState state = condition.test(actor, node, null);
             if (state.isError()) return false;
         }
 
@@ -219,15 +219,17 @@ public class CommandExecutor {
             }
         }
 
-        for (CommandCondition condition : commandManager.getGlobalConditions()) {
-            CommandState state = condition.preProcessState(actor, node, null);
+        for (CommandExecutionCondition condition : commandManager.getGlobalExecutionConditions()) {
+            CommandState state = condition.test(actor, node, null);
             if (state.isError()) {
                 return state;
             }
         }
 
-        for (CommandCondition condition : node.getConditions()) {
-            CommandState state = condition.preProcessState(actor, node, null);
+        if (node == null) return CommandState.ERROR;
+
+        for (CommandExecutionCondition condition : node.getExecutionConditions()) {
+            CommandState state = condition.test(actor, node, null);
             if (state.isError()) {
                 return state;
             }
@@ -239,8 +241,8 @@ public class CommandExecutor {
     public CommandState getMethodPreProcessState(CommandActor actor, CommandNode node, CommandMethod method) {
 
         if (method != null) {
-            for (CommandCondition condition : method.getConditions()) {
-                CommandState state = condition.preProcessState(actor, node, method);
+            for (CommandExecutionCondition condition : method.getExecutionConditions()) {
+                CommandState state = condition.test(actor, node, method);
                 if (state.isError()) return state;
             }
         }

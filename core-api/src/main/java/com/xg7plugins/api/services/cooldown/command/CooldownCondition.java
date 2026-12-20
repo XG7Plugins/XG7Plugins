@@ -2,7 +2,7 @@ package com.xg7plugins.api.services.cooldown.command;
 
 import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.command.CommandState;
-import com.xg7plugins.api.command.condition.CommandCondition;
+import com.xg7plugins.api.command.condition.CommandExecutionCondition;
 import com.xg7plugins.api.command.node.CommandMethod;
 import com.xg7plugins.api.command.node.CommandNode;
 import com.xg7plugins.api.plugin.CorePlugin;
@@ -13,10 +13,10 @@ import com.xg7plugins.api.utils.time.Time;
 import lombok.AllArgsConstructor;
 
 @AllArgsConstructor
-public class CooldownCondition implements CommandCondition {
+public class CooldownCondition implements CommandExecutionCondition {
 
     @Override
-    public CommandState preProcessState(CommandActor actor, CommandNode node, CommandMethod method) {
+    public CommandState test(CommandActor actor, CommandNode node, CommandMethod method) {
         if (method == null) return CommandState.FINE;
 
         Cooldown cooldown = method.getMethod().getAnnotation(Cooldown.class);

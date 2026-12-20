@@ -180,7 +180,7 @@ public class BukkitPlatform implements Platform {
         playerRegistry.loadOnlinePlayers(Bukkit.getOnlinePlayers());
 
         core.getPluginLogger().info("load", "Registering platform listeners...");
-        eventBus.registerListener(core.getHost(), new BukkitConnectionListener(playerRegistry));
+        eventBus.registerListener(core.getHost(), new BukkitConnectionListener(this));
         eventBus.registerListener(core.getHost(), new BukkitWarmupListener(this));
         eventBus.registerListener(core.getHost(), new BukkitCooldownListener(this));
 

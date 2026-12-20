@@ -23,7 +23,8 @@ public class Lang {
     }
 
     public String get(String path) {
-        String fallback = fallback(path);
+        String pluginId = plugin == null ? "unknown" : plugin.id();
+        String fallback = path + " not found on lang: " + langId + " in plugin " + pluginId;
 
         if (path == null || path.isEmpty() || langConfigFile == null) return fallback;
 
@@ -42,10 +43,5 @@ public class Lang {
 
     public ConfigSection getLangConfiguration() {
         return langConfigFile == null ? null : langConfigFile.root();
-    }
-
-    private String fallback(String path) {
-        String pluginId = plugin == null ? "unknown" : plugin.id();
-        return path + " not found on lang: " + langId + " in plugin " + pluginId;
     }
 }

@@ -5,7 +5,7 @@ import com.xg7plugins.api.platform.Platform;
 import com.xg7plugins.api.plugin.Plugin;
 import com.xg7plugins.api.plugin.PluginMetadata;
 import com.xg7plugins.api.utils.PluginLogger;
-import com.xg7plugins.modules.lang.player.PlayerData;
+import com.xg7plugins.modules.lang.player.LangData;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -91,7 +91,7 @@ class LangModuleTest {
     @Test
     void playerDataKeepsItsIdentifier() {
         UUID id = UUID.randomUUID();
-        PlayerData data = new PlayerData(id, "en");
+        LangData data = new LangData(id, "en");
 
         assertEquals(id, data.getID());
         assertEquals(id, data.getPlayerId());

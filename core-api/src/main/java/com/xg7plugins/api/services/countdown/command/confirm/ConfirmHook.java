@@ -41,6 +41,9 @@ public class ConfirmHook implements CommandRegistrationHook {
             confirmNode.addMethod(cm);
 
             node.addChild(confirmNode);
+            for (String alias : confirmConfigs.confirmAliases) {
+                node.registerChildAlias(alias, confirmNode);
+            }
         }
 
         if (!node.getChild(confirm.cancelSubcommand()).isPresent()) {
@@ -57,6 +60,9 @@ public class ConfirmHook implements CommandRegistrationHook {
             cancelNode.addMethod(cm);
 
             node.addChild(cancelNode);
+            for (String alias : confirmConfigs.cancelAliases) {
+                node.registerChildAlias(alias, cancelNode);
+            }
         }
     }
 

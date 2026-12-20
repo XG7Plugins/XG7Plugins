@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
 
 @Target({ElementType.TYPE, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)
-@CommandConditionLink(ActorCondition.class)
+@CommandExecutionConditionLink(ActorCondition.class)
 public @interface OnlyPlayer {
 
 }

@@ -3,7 +3,6 @@ package com.xg7plugins.modules.lang;
 import com.xg7plugins.api.actor.PlatformPlayer;
 import com.xg7plugins.api.command.CommandManager;
 import com.xg7plugins.api.command.completer.SuggestionProcessor;
-import com.xg7plugins.api.command.condition.CommandCondition;
 import com.xg7plugins.api.event.Listener;
 import com.xg7plugins.api.module.Module;
 import com.xg7plugins.api.module.ModuleNotFoundException;
@@ -13,11 +12,11 @@ import com.xg7plugins.api.plugin.ReloadCause;
 import com.xg7plugins.modules.config.ConfigModule;
 import com.xg7plugins.modules.database.DatabaseConfig;
 import com.xg7plugins.modules.database.DatabaseModule;
-import com.xg7plugins.modules.lang.hooks.LangCommandCondition;
+import com.xg7plugins.modules.lang.hooks.LangCommandNodeProcessor;
 import com.xg7plugins.modules.lang.hooks.LangSuggestionProcessor;
 import com.xg7plugins.modules.lang.listener.LangPlayerListener;
-import com.xg7plugins.modules.lang.player.PlayerData;
-import com.xg7plugins.modules.lang.player.PlayerDataRepository;
+import com.xg7plugins.modules.lang.player.LangData;
+import com.xg7plugins.modules.lang.player.LangDataRepository;
 import lombok.Getter;
 
 import java.util.*;
@@ -29,7 +28,7 @@ public class LangModule implements Module {
 
     private final LangManager manager = new LangManager(null);
     private final LangTextProcessor textProcessor = new LangTextProcessor();
-    private final LangCommandCondition commandCondition = new LangCommandCondition();
+    private final LangCommandNodeProcessor commandNodeProcessor = new LangCommandNodeProcessor();
     private final SuggestionProcessor suggestionProcessor = new LangSuggestionProcessor();
     private final Listener playerListener = new LangPlayerListener();
 
@@ -62,6 +61,10 @@ public class LangModule implements Module {
     @Override
     public void onLoad(CorePlugin core) {
         core.getPluginLogger().info("load", "Loading lang module...");
+        for (Plugin plugin : new ArrayList<>(core.getPlugins().values())) {
+            registerPlugin(plugin);
+        }
+        core.getPluginLogger().info("load", "Lang module loaded!");
     }
 
     @Override
@@ -72,10 +75,6 @@ public class LangModule implements Module {
         manager.reloadSettings();
         connectDatabase(core);
         core.getPlatform().getTextProvider().registerProcessor(textProcessor);
-
-        for (Plugin plugin : new ArrayList<>(core.getPlugins().values())) {
-            registerPlugin(plugin);
-        }
 
         for (PlatformPlayer player : new ArrayList<>(core.getPlatform().getOnlinePlayers())) {
             manager.handlePlayerJoin(player);
@@ -96,27 +95,27 @@ public class LangModule implements Module {
         }
 
         if (!module.getManager().getConnectedPlugins().containsKey(host.id())) {
-            module.connectPlugin(host, PlayerData.class);
+            module.connectPlugin(host, LangData.class);
         } else {
-            module.getManager().getTableCreator().createTableOf(host, PlayerData.class);
+            module.getManager().getTableCreator().createTableOf(host, LangData.class);
         }
 
-        module.registerRepository(new PlayerDataRepository(host));
+        module.registerRepository(new LangDataRepository(host));
     }
 
     public void registerPlugin(Plugin plugin) {
         if (plugin == null) return;
 
         registerHooks(plugin);
-        manager.loadLangsFrom(plugin);
+        manager.loadLangsSync(plugin);
     }
 
     public void registerHooks(Plugin plugin) {
         if (plugin == null || plugin.getCommandManager() == null) return;
 
         CommandManager commandManager = plugin.getCommandManager();
-        if (commandManager.getGlobalConditions().stream().noneMatch(LangCommandCondition.class::isInstance)) {
-            commandManager.registerGlobalCondition(commandCondition);
+        if (commandManager.getGlobalNodeProcessors().stream().noneMatch(LangCommandNodeProcessor.class::isInstance)) {
+            commandManager.registerGlobalNodeProcessor(commandNodeProcessor);
         }
         if (commandManager.getSuggestionProcessors().stream().noneMatch(LangSuggestionProcessor.class::isInstance)) {
             commandManager.registerSuggestionProcessor(suggestionProcessor);
@@ -157,7 +156,7 @@ public class LangModule implements Module {
         for (Plugin plugin : new ArrayList<>(core.getPlugins().values())) {
             CommandManager commandManager = plugin.getCommandManager();
             if (commandManager == null) continue;
-            commandManager.unregisterCondition(commandCondition);
+            commandManager.unregisterNodeProcessor(commandNodeProcessor);
             commandManager.unregisterSuggestionProcessor(suggestionProcessor);
         }
 

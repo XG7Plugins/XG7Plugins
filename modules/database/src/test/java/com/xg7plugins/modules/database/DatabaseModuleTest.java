@@ -106,8 +106,8 @@ class DatabaseModuleTest {
         assertEquals(Role.ADMIN, loaded.getRole());
         assertEquals(9.5, loaded.getScore());
 
-        assertTrue(manager.containsCachedEntity(plugin, id.toString()).join());
-        User cached = manager.<User>getCachedEntity(plugin, id.toString()).join();
+        assertTrue(manager.containsCachedEntity(plugin, User.class, id).join());
+        User cached = manager.getCachedEntity(plugin, User.class, id).join();
         assertEquals(id, cached.getID());
 
         List<User> all = Query.selectAllFrom(plugin, User.class).process(manager).getList(User.class);
@@ -170,7 +170,7 @@ class DatabaseModuleTest {
         assertTrue(repository.add(user));
         assertNotNull(repository.get(id));
 
-        manager.unCacheEntity(plugin, id.toString());
+        manager.unCacheEntity(plugin, User.class, id);
         User loaded = repository.get(id);
         assertNotNull(loaded);
         assertEquals("Bob", loaded.getName());
@@ -181,7 +181,7 @@ class DatabaseModuleTest {
         loaded.setRole(Role.ADMIN);
         assertTrue(repository.update(loaded));
 
-        manager.unCacheEntity(plugin, id.toString());
+        manager.unCacheEntity(plugin, User.class, id);
         User updated = repository.get(id);
         assertNotNull(updated);
         assertEquals("Robert", updated.getName());

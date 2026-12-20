@@ -5,14 +5,14 @@ import com.xg7plugins.api.actor.PlatformPlayer;
 import com.xg7plugins.api.command.CommandState;
 import com.xg7plugins.api.command.annotation.conditions.OnlyConsole;
 import com.xg7plugins.api.command.annotation.conditions.OnlyPlayer;
-import com.xg7plugins.api.command.condition.CommandCondition;
+import com.xg7plugins.api.command.condition.CommandExecutionCondition;
 import com.xg7plugins.api.command.node.CommandMethod;
 import com.xg7plugins.api.command.node.CommandNode;
 
-public class ActorCondition implements CommandCondition {
+public class ActorCondition implements CommandExecutionCondition {
 
     @Override
-    public CommandState preProcessState(CommandActor actor, CommandNode node, CommandMethod commandMethod) {
+    public CommandState test(CommandActor actor, CommandNode node, CommandMethod commandMethod) {
 
         if (commandMethod != null) {
             if (commandMethod.getMethod().hasAnnotation(OnlyConsole.class)) {
