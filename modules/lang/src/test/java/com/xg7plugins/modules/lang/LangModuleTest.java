@@ -52,8 +52,7 @@ class LangModuleTest {
         manager.loadLang(plugin, "en");
 
         assertTrue(manager.hasLang(plugin, "en"));
-        assertTrue(manager.hasLang("TestPlugin:en"));
-        assertTrue(manager.getLangs().containsKey("TestPlugin:en"));
+        assertTrue(manager.getLangs().containsKey(com.xg7plugins.api.utils.PluginKey.of(plugin, "en")));
 
         Lang lang = manager.getLang(plugin, "en");
         assertEquals("Hello %player%", lang.get("greeting"));

@@ -1,6 +1,8 @@
 package com.xg7plugins.api.module;
 
 import com.xg7plugins.api.command.Command;
+import com.xg7plugins.api.dependency.LibraryDependency;
+import com.xg7plugins.api.dependency.PluginDependency;
 import com.xg7plugins.api.event.Listener;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.ReloadCause;
@@ -18,9 +20,14 @@ public interface Module {
     default Set<String> getRequiredDependencies() {
         return Collections.emptySet();
     }
-
     default Set<String> getSoftDependencies() {
         return Collections.emptySet();
+    }
+    default List<LibraryDependency> getLibraryDependencies() {
+        return Collections.emptyList();
+    }
+    default List<PluginDependency> getPluginDependencies() {
+        return Collections.emptyList();
     }
 
     default boolean canBeEnabled(CorePlugin core) {

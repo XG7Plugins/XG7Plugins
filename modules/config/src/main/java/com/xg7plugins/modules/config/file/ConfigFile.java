@@ -71,6 +71,7 @@ public class ConfigFile {
         String fileName = name + ".yml";
         File file = new File(plugin.getDataFolder(), fileName);
         InputStream resource = FileUtil.fromResource(plugin, fileName);
+        boolean preExisting = file.exists();
 
         if (!file.exists()) {
             if (resource != null) {
@@ -82,6 +83,11 @@ public class ConfigFile {
         }
 
         try (InputStream updateStream = FileUtil.fromResource(plugin, fileName)) {
+
+            if (updateStream != null && preExisting) {
+                File backup = new File(plugin.getDataFolder(), name + "-old.yml");
+                Files.copy(file.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
 
             this.document = updateStream == null ?
                     YamlDocument.create(file, GENERAL_SETTINGS, LOADER_SETTINGS, DUMPER_SETTINGS) :

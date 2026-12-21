@@ -2,6 +2,7 @@ package com.xg7plugins.api.platform;
 
 import com.xg7plugins.api.actor.OfflinePlatformPlayer;
 import com.xg7plugins.api.command.CommandRegistrar;
+import com.xg7plugins.api.dependency.PlatformPluginHandler;
 import com.xg7plugins.api.event.EventBus;
 import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.actor.PlatformPlayer;
@@ -9,6 +10,7 @@ import com.xg7plugins.api.actor.PlayerRegistry;
 import com.xg7plugins.api.module.Module;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
+import com.xg7plugins.api.server.MinecraftVersion;
 import com.xg7plugins.api.server.NetworkMessenger;
 import com.xg7plugins.api.server.ServerConnector;
 import com.xg7plugins.api.server.ServerInfo;
@@ -24,6 +26,8 @@ public interface Platform {
 
     PlatformType getPlatformType();
     PlatformAdapter getPlatformAdapter();
+    PlatformPluginHandler getPluginHandler();
+    MinecraftVersion getMinecraftVersion();
 
     ServerInfo getServerInfo();
     ServerInfo getDefaultServerInfo();
@@ -39,9 +43,6 @@ public interface Platform {
     PlayerRegistry<?> getPlayerRegistry();
 
     CorePlugin getCore();
-
-    void enableNativePlugin(Object handle);
-    void disableNativePlugin(Object handle);
 
     void initialize(CorePlugin plugin);
     void enable();

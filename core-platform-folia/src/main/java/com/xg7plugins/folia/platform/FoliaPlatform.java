@@ -3,10 +3,11 @@ package com.xg7plugins.folia.platform;
 import com.xg7plugins.api.platform.PlatformType;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
-
+import com.xg7plugins.api.server.MinecraftVersion;
 import com.xg7plugins.folia.scheduler.FoliaPlatformScheduler;
 import com.xg7plugins.folia.utils.FoliaMetrics;
 import com.xg7plugins.spigot.platform.BukkitPlatform;
+import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public class FoliaPlatform extends BukkitPlatform {

@@ -1,5 +1,6 @@
 package com.xg7plugins.api.module;
 
+import com.xg7plugins.api.dependency.DependencyManager;
 import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
@@ -55,6 +56,21 @@ public class ModuleManager {
         }
 
         try {
+
+            DependencyManager depManager = core.getDependencyManager();
+            if (depManager != null) {
+                if (!depManager.loadLibraries(host, module.getLibraryDependencies())) {
+                    host.getPluginLogger().warn("modules", "Module '" + id + "' failed to start: could not load required library dependencies.");
+                    modules.put(id, new ModuleEntry(module, ModuleState.FAILED));
+                    return;
+                }
+
+                if (!depManager.loadPlugins(host, module.getPluginDependencies())) {
+                    host.getPluginLogger().warn("modules", "Module '" + id + "' failed to start: required plugin dependency is unavailable.");
+                    modules.put(id, new ModuleEntry(module, ModuleState.FAILED));
+                    return;
+                }
+            }
 
             module.getExecutors().forEach((name, exec) -> core.getTaskManager().registerExecutor(name, exec));
             module.getScheduledTasks().forEach(task -> core.getTaskManager().registerTimerTasks(host, task));

@@ -14,14 +14,19 @@ dependencies {
     compileOnly project(':core-api')
     compileOnly project(':modules:cache')
 
-    implementation 'com.zaxxer:HikariCP:4.0.3'
-    implementation 'com.mysql:mysql-connector-j:9.3.0'
-    implementation 'org.mariadb.jdbc:mariadb-java-client:3.4.1'
-    implementation 'org.xerial:sqlite-jdbc:3.45.3.0'
-    implementation 'com.h2database:h2:2.2.224'
+    compileOnly 'com.zaxxer:HikariCP:4.0.3'
+    compileOnly 'com.mysql:mysql-connector-j:9.3.0'
+    compileOnly 'org.mariadb.jdbc:mariadb-java-client:3.4.1'
+    compileOnly 'org.xerial:sqlite-jdbc:3.45.3.0'
+    compileOnly 'com.h2database:h2:2.2.224'
 
     testImplementation project(':core-api')
     testImplementation project(':modules:cache')
+    testImplementation 'com.zaxxer:HikariCP:4.0.3'
+    testImplementation 'org.xerial:sqlite-jdbc:3.45.3.0'
+    testImplementation 'com.h2database:h2:2.2.224'
+    testImplementation 'com.github.ben-manes.caffeine:caffeine:2.9.3'
+    testImplementation 'com.google.code.gson:gson:2.11.0'
     testImplementation platform('org.junit:junit-bom:5.10.0')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

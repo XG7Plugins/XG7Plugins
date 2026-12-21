@@ -138,6 +138,10 @@ public class QueryResult {
             }
 
             setField(field, instance, value);
+
+            if (field.isAnnotationPresent(Pkey.class)) {
+                id = field.get(instance);
+            }
         }
 
         if (cache && id != null && databaseManager != null) {

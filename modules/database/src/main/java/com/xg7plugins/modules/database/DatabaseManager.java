@@ -1,11 +1,13 @@
 package com.xg7plugins.modules.database;
 
+import com.xg7plugins.api.dependency.LibraryDependency;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
 import com.xg7plugins.api.utils.PluginLogger;
 import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.utils.time.Time;
 import com.xg7plugins.modules.cache.Cache;
+import com.xg7plugins.modules.cache.CacheManager;
 import com.xg7plugins.modules.cache.CacheModule;
 import com.xg7plugins.modules.cache.CacheOptions;
 import com.xg7plugins.modules.database.connector.Connector;
@@ -47,7 +49,7 @@ public class DatabaseManager {
     private volatile Cache<EntityCacheKey, Entity<?>> cachedEntities;
 
     @Setter
-    private volatile CacheModule cacheModule;
+    private volatile CacheManager cacheManager;
 
     @Setter
     private volatile Time cacheExpires = Time.minutes(30);
@@ -83,17 +85,17 @@ public class DatabaseManager {
             if (cachePlugin == null && !connectedPlugins.isEmpty()) cachePlugin = connectedPlugins.values().iterator().next();
             if (cachePlugin == null) return null;
 
-            CacheModule module = cacheModule;
-            if (module == null && CorePlugin.isInitialized()) {
-                module = CorePlugin.get().getModule(CacheModule.class).orElse(null);
+            CacheManager cache = cacheManager;
+            if (cache == null && CorePlugin.isInitialized()) {
+                cache = CacheModule.get().getManager();
             }
-            if (module == null) module = new CacheModule();
+            if (cache == null) cache = new CacheManager();
 
             Time expires = cacheExpires;
             if (expires == null) expires = poolConfig == null ? null : poolConfig.getCacheExpires();
             if (expires == null) expires = Time.minutes(30);
 
-            cachedEntities = module.create(
+            cachedEntities = cache.create(
                     cachePlugin,
                     "database-entities",
                     CacheOptions.builder()
@@ -105,14 +107,13 @@ public class DatabaseManager {
         }
     }
 
-    @SuppressWarnings("unchecked")
+    @SafeVarargs
     public final void connectPlugin(Plugin plugin, DatabaseConfig config, Class<? extends Entity<?>>... entityClasses) {
         if (plugin == null || config == null) return;
 
         pluginConfigs.put(plugin.id(), config);
-        pluginEntities.put(plugin.id(), entityClasses == null ? Collections.emptyList() : Arrays.asList(entityClasses));
-
-        if (entityClasses == null) entityClasses = new Class[0];
+        Class<? extends Entity<?>>[] finalEntities = entityClasses == null ? new Class[0] : entityClasses;
+        pluginEntities.put(plugin.id(), Arrays.asList(finalEntities));
 
         PluginLogger logger = plugin.getPluginLogger();
         logger.info("database", "Connecting " + plugin.id() + " to database...");
@@ -128,19 +129,24 @@ public class DatabaseManager {
             return;
         }
 
-        try {
-            connector.connect(plugin, config, poolConfig);
-        } catch (Exception e) {
-            logger.severe("Error while connecting to database: " + e.getMessage(), e);
-            return;
+        if (!config.getType().isDriverLoaded() && CorePlugin.isInitialized()) {
+            LibraryDependency driver = config.getType().toDependency();
+            CorePlugin.get().getDependencyManager().loadLibraries(plugin, Collections.singletonList(driver));
         }
 
-        connectedPlugins.put(plugin.id(), plugin);
-        if (config.getType() == ConnectionType.SQLITE) startKeepAliveTask();
-        logger.info("database", "Successfully connected to database!");
-        logger.info("database", "Checking tables...");
+        try {
+            connector.connect(plugin, config, poolConfig);
 
-        Arrays.stream(entityClasses).forEach(entityClass -> tableCreator.createTableOf(plugin, entityClass));
+            connectedPlugins.put(plugin.id(), plugin);
+            if (config.getType() == ConnectionType.SQLITE) startKeepAliveTask();
+            logger.info("database", "Successfully connected to database!");
+            logger.info("database", "Checking tables...");
+
+            Arrays.stream(finalEntities).forEach(entityClass -> tableCreator.createTableOf(plugin, entityClass));
+        } catch (Exception e) {
+            logger.severe("Connection aborted! Error connecting with database type: " + config.getType(), e);
+        }
+
     }
 
     @SafeVarargs

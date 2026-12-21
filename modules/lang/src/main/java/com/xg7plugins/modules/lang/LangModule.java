@@ -3,6 +3,7 @@ package com.xg7plugins.modules.lang;
 import com.xg7plugins.api.actor.PlatformPlayer;
 import com.xg7plugins.api.command.CommandManager;
 import com.xg7plugins.api.command.completer.SuggestionProcessor;
+import com.xg7plugins.api.dependency.LibraryDependency;
 import com.xg7plugins.api.event.Listener;
 import com.xg7plugins.api.module.Module;
 import com.xg7plugins.api.module.ModuleNotFoundException;
@@ -42,6 +43,16 @@ public class LangModule implements Module {
     @Override
     public Set<String> getRequiredDependencies() {
         return new HashSet<>(Arrays.asList(ConfigModule.ID, DatabaseModule.ID));
+    }
+
+    @Override
+    public List<LibraryDependency> getLibraryDependencies() {
+        return Collections.singletonList(LibraryDependency.ofClass(
+                "adventure-api",
+                "https://repo1.maven.org/maven2/net/kyori/adventure-api/4.26.1/adventure-api-4.26.1.jar",
+                "net.kyori.adventure.text.Component",
+                false
+        ));
     }
 
     @Override

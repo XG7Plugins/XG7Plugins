@@ -1,5 +1,6 @@
 package com.xg7plugins.modules.database;
 
+import com.xg7plugins.api.dependency.LibraryDependency;
 import com.xg7plugins.api.module.Module;
 import com.xg7plugins.api.module.ModuleNotFoundException;
 import com.xg7plugins.api.plugin.CorePlugin;
@@ -40,6 +41,16 @@ public class DatabaseModule implements Module {
     }
 
     @Override
+    public List<LibraryDependency> getLibraryDependencies() {
+        return Collections.singletonList(LibraryDependency.ofClass(
+                "HikariCP",
+                "https://repo1.maven.org/maven2/com/zaxxer/HikariCP/4.0.3/HikariCP-4.0.3.jar",
+                "com.zaxxer.hikari.HikariDataSource",
+                true
+        ));
+    }
+
+    @Override
     public List<Object> getScheduledTasks() {
         return Collections.singletonList(keepAliveTask);
     }
@@ -62,7 +73,7 @@ public class DatabaseModule implements Module {
     public void onEnable(CorePlugin core) {
 
         ReloadCause.registerGlobalCause(new ReloadCause(ID));
-        manager.setCacheModule(CacheModule.get());
+        manager.setCacheManager(CacheModule.get().getManager());
 
         core.getPluginLogger().info("load", "Database module enabled.");
     }

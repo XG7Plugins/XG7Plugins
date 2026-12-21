@@ -179,6 +179,14 @@ public class LangManager {
         if (lang == null) lang = langs.get(PluginKey.of(targetPlugin, mainLang));
         if (lang == null) lang = loadLang(targetPlugin, target);
         if (lang == null && !target.equals(mainLang)) lang = loadLang(targetPlugin, mainLang);
+        if (lang == null) {
+            for (Map.Entry<PluginKey, Lang> entry : langs.entrySet()) {
+                if (entry.getKey().isSamePlugin(targetPlugin)) {
+                    lang = entry.getValue();
+                    break;
+                }
+            }
+        }
         if (lang == null) lang = new Lang(targetPlugin, null, target);
         return lang;
     }

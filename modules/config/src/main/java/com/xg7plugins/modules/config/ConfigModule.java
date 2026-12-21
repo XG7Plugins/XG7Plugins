@@ -1,5 +1,6 @@
 package com.xg7plugins.modules.config;
 
+import com.xg7plugins.api.dependency.LibraryDependency;
 import com.xg7plugins.api.utils.StringCases;
 import com.xg7plugins.api.command.CommandManager;
 import com.xg7plugins.api.module.Module;
@@ -46,6 +47,24 @@ public class ConfigModule implements Module {
     @Override
     public Set<String> getSoftDependencies() {
         return Collections.unmodifiableSet(new HashSet<>(Arrays.asList("cache", "database")));
+    }
+
+    @Override
+    public List<LibraryDependency> getLibraryDependencies() {
+        return Arrays.asList(
+                LibraryDependency.ofClass(
+                        "boosted-yaml",
+                        "https://repo1.maven.org/maven2/dev/dejvokep/boosted-yaml/1.3.7/boosted-yaml-1.3.7.jar",
+                        "dev.dejvokep.boostedyaml.YamlDocument",
+                        true
+                ),
+                LibraryDependency.ofClass(
+                        "gson",
+                        "https://repo1.maven.org/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar",
+                        "com.google.gson.Gson",
+                        true
+                )
+        );
     }
 
 
@@ -100,7 +119,7 @@ public class ConfigModule implements Module {
         HTTP.setDefaultTimeout(CoreConfig.HTTP_REQUESTS_TIMEOUT);
         applyReloadableCoreApiDefaults(core);
         core.getModule(CacheModule.class).ifPresent(module ->
-                module.configureRedis(RedisConfigBind.toRedisConfig()));
+                module.getManager().configureRedis(RedisConfigBind.toRedisConfig()));
     }
 
     private void applyReloadableCoreApiDefaults(CorePlugin core) {

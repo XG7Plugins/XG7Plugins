@@ -48,7 +48,7 @@ public class CoreConfig {
 
     }
 
-    public static class CachePoolConfiguration {
+    public static class RedisPoolConfiguration {
 
         public static boolean CACHE_EXPIRES = true;
 

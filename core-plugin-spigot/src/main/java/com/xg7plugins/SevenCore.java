@@ -12,7 +12,9 @@ import com.xg7plugins.api.plugin.ReloadCause;
 import com.xg7plugins.modules.cache.CacheModule;
 import com.xg7plugins.modules.config.ConfigModule;
 import com.xg7plugins.modules.database.DatabaseModule;
+import com.xg7plugins.modules.json.JsonModule;
 import com.xg7plugins.modules.lang.LangModule;
+import com.xg7plugins.modules.nms.NMSModule;
 import com.xg7plugins.spigot.command.BukkitRootCommandListener;
 import com.xg7plugins.spigot.plugin.SpigotPlugin;
 import lombok.AccessLevel;
@@ -78,13 +80,18 @@ public final class SevenCore extends SpigotPlugin {
 
     @Override
     public Set<Module> getRequiredModules() {
-        return new java.util.LinkedHashSet<>(Arrays.asList(new CacheModule(), new ConfigModule(), new DatabaseModule(), new LangModule()));
+        return new java.util.LinkedHashSet<>(Arrays.asList(new CacheModule(), new ConfigModule(), new DatabaseModule(), new JsonModule(), new LangModule()));
+    }
+
+    @Override
+    public Set<Module> getSoftModules() {
+        return java.util.Collections.singleton(new NMSModule());
     }
 
     @Override
     public List<Command> loadCommands() {
         return Arrays.asList(
-                new TestCommand(CacheModule.get())
+                new TestCommand(CacheModule.get().getManager())
         );
     }
 

@@ -1,5 +1,6 @@
 package com.xg7plugins.api.plugin;
 
+import java.io.File;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -10,6 +11,7 @@ import com.xg7plugins.api.command.CoreMainCommand;
 import com.xg7plugins.api.command.MainCommand;
 import com.xg7plugins.api.command.impl.TaskCommand;
 import com.xg7plugins.api.command.impl.VariableCommand;
+import com.xg7plugins.api.dependency.DependencyManager;
 import com.xg7plugins.api.module.Module;
 import com.xg7plugins.api.module.ModuleManager;
 import com.xg7plugins.api.platform.Platform;
@@ -31,6 +33,7 @@ public class CorePlugin {
     private final Platform platform;
     private final Plugin host;
 
+    private final DependencyManager dependencyManager;
     private final TaskManager taskManager;
     private final ModuleManager moduleManager = new ModuleManager(this);
 
@@ -40,6 +43,15 @@ public class CorePlugin {
         this.platform = platform;
         this.host = host;
         this.taskManager = new TaskManager(platform.getScheduler());
+        this.dependencyManager = new DependencyManager(
+                platform.getPluginHandler(),
+                platform.getMinecraftVersion(),
+                host.getDataFolder()
+        );
+    }
+
+    public File getDataFolder() {
+        return host.getDataFolder();
     }
 
     public PluginLogger getPluginLogger() {
@@ -97,8 +109,6 @@ public class CorePlugin {
         logger.info("load", "Setting up command manager...");
         setupCommandManager(plugin);
 
-        plugin.onPluginLoad();
-
         logger.info("load", "Loading platform hooks & metrics...");
         platform.onPluginLoad(plugin);
 
@@ -110,7 +120,20 @@ public class CorePlugin {
             }
         }
 
-        // TODO: Dependencies & Extensions loading
+        logger.info("load", "Loading library dependencies...");
+        if (!dependencyManager.loadLibraries(plugin, plugin.getLibraryDependencies())) {
+            logger.severe("Failed to load required library dependencies for " + plugin.id() + ", disabling plugin...");
+            platform.getPluginHandler().disableNativePlugin(plugin.getHandle());
+            return;
+        }
+
+        logger.info("load", "Loading plugin dependencies...");
+        if (!dependencyManager.loadPlugins(plugin, plugin.getPluginDependencies())) {
+            logger.severe("Failed to load required plugin dependencies for " + plugin.id() + ", disabling plugin...");
+            platform.getPluginHandler().disableNativePlugin(plugin.getHandle());
+            return;
+        }
+
         plugin.onPluginLoad();
 
         logger.log("Plugin " + plugin.getPrefix() + " loaded in " + (System.currentTimeMillis() - msLoading) + "ms.");
@@ -169,7 +192,7 @@ public class CorePlugin {
             } catch (ClassNotFoundException e) {
                 logger.severe("REQUIRED PLATFORM MODULE NOT LOADED OR NOT FOUND IN PLUGIN'S JAR, disabling the entire plugin ecosystem...", e);
                 List<Plugin> registered = new ArrayList<>(plugins.values());
-                registered.forEach(p -> platform.disableNativePlugin(p.getHandle()));
+                registered.forEach(p -> platform.getPluginHandler().disableNativePlugin(p.getHandle()));
                 return;
             }
 
@@ -188,7 +211,7 @@ public class CorePlugin {
         } catch (ClassNotFoundException e) {
             logger.severe("REQUIRED MODULE NOT LOADED OR NOT FOUND IN PLUGIN'S JAR, disabling plugin...", e);
             try {
-                platform.disableNativePlugin(plugin.getHandle());
+                platform.getPluginHandler().disableNativePlugin(plugin.getHandle());
             } catch (Throwable ignored) {}
             throw new RuntimeException(e);
         }
@@ -243,14 +266,10 @@ public class CorePlugin {
             }
 
             try {
-                if (commandManager.register(command)) {
-                    registered++;
-                } else {
-                    skipped++;
-                }
+                if (commandManager.register(command)) registered++;
+                else skipped++;
             } catch (Exception e) {
-                plugin.getPluginLogger().severe(
-                        "Failed to register command §e" + command.getClass().getSimpleName(), e);
+                plugin.getPluginLogger().severe("Failed to register command §e" + command.getClass().getSimpleName(), e);
                 skipped++;
             }
         }
@@ -303,8 +322,6 @@ public class CorePlugin {
         logger.info("info", "Disabling plugin events...");
         platform.getEventBus().unregisterAllListeners(plugin);
         platform.onPluginDisable(plugin);
-
-        // TODO: Modules disabling
 
         plugin.setPluginEnabled(false);
         unregisterPlugin(plugin);

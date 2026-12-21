@@ -7,6 +7,7 @@ import com.xg7plugins.api.actor.CommandActor;
 import com.xg7plugins.api.actor.PlatformPlayer;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
+import com.xg7plugins.api.server.MinecraftVersion;
 import com.xg7plugins.api.server.NetworkMessenger;
 import com.xg7plugins.api.server.ServerConnector;
 import com.xg7plugins.api.server.ServerInfo;
@@ -21,10 +22,12 @@ import com.xg7plugins.api.text.sender.impl.ActionBarSender;
 import com.xg7plugins.api.text.sender.impl.ChatSender;
 import com.xg7plugins.api.text.sender.impl.TitleSender;
 import com.xg7plugins.api.utils.reflection.ReflectionClass;
+import com.xg7plugins.api.utils.reflection.ReflectionObject;
 import com.xg7plugins.spigot.actor.BukkitCommandActor;
 import com.xg7plugins.spigot.actor.BukkitOfflinePlatformPlayer;
 import com.xg7plugins.spigot.actor.BukkitPlayerRegistry;
 import com.xg7plugins.spigot.command.BukkitCommandRegistrar;
+import com.xg7plugins.spigot.dependency.BukkitPluginHandler;
 import com.xg7plugins.spigot.event.BukkitEventBus;
 import com.xg7plugins.spigot.event.conditions.ConfigEventCondition;
 import com.xg7plugins.spigot.event.conditions.PermissionCondition;
@@ -54,6 +57,7 @@ public class BukkitPlatform implements Platform {
 
     @Getter
     private CorePlugin core;
+    private final MinecraftVersion minecraftVersion = resolveVersion();
 
     private CommandActor consoleActor;
 
@@ -63,6 +67,7 @@ public class BukkitPlatform implements Platform {
     private final TextProvider textProvider = new TextProvider(this);
     private final BukkitCommandRegistrar commandRegistrar = new BukkitCommandRegistrar();
     private final BukkitPlatformScheduler scheduler = new BukkitPlatformScheduler(this);
+    private final BukkitPluginHandler pluginHandler = new BukkitPluginHandler(this);
 
     @Setter
     private volatile ServerInfo serverInfo;
@@ -105,20 +110,6 @@ public class BukkitPlatform implements Platform {
     }
 
     @Override
-    public void enableNativePlugin(Object handle) {
-        if (!(handle instanceof org.bukkit.plugin.Plugin)) return;
-
-        Bukkit.getPluginManager().enablePlugin((org.bukkit.plugin.Plugin) handle);
-    }
-
-    @Override
-    public void disableNativePlugin(Object handle) {
-        if (!(handle instanceof org.bukkit.plugin.Plugin)) return;
-
-        Bukkit.getPluginManager().disablePlugin((org.bukkit.plugin.Plugin) handle);
-    }
-
-    @Override
     public void onPluginDisable(Plugin plugin) {
         commandRegistrar.unregisterAll(plugin);
         if (core != null && core.isHost(plugin) && networkMessenger != null) {
@@ -150,13 +141,7 @@ public class BukkitPlatform implements Platform {
 
         plugin.getPluginLogger().info("load", "Loading text providers...");
 
-        try {
-            Class.forName("net.kyori.adventure.text.Component");
-            textProvider.setSerializer(new AdventureTextSerializer());
-        } catch (ClassNotFoundException e) {
-            plugin.getPluginLogger().warn("text", "Adventure API not found, falling back to legacy text serializer.");
-            textProvider.setSerializer(new LegacyTextSerializer());
-        }
+        textProvider.setSerializer(ReflectionClass.exists("net.kyori.adventure.text.Component") ? new AdventureTextSerializer() : new LegacyTextSerializer());
 
         textProvider.registerSender(new ChatSender());
         textProvider.registerSender(new ActionBarSender());
@@ -201,7 +186,6 @@ public class BukkitPlatform implements Platform {
     @Override
     public void onPluginEnable(Plugin plugin) {
         if (core == null || !core.isHost(plugin)) return;
-        if (!core.getModule("config").isPresent()) return;
     }
 
     @Override
@@ -263,5 +247,60 @@ public class BukkitPlatform implements Platform {
 
     public static boolean isPaper() {
         return ReflectionClass.exists("com.destroystokyo.paper.PaperConfig") || ReflectionClass.exists("io.papermc.paper.configuration.Configuration");
+    }
+
+    private static MinecraftVersion resolveVersion() {
+        String raw = Bukkit.getBukkitVersion().split("-")[0];
+
+        Integer protocol = tryPacketEvents();
+
+        if (protocol == null) protocol = trySharedConstants();
+
+        if (protocol == null) protocol = MinecraftVersion.PROTOCOL_MAP.getOrDefault(raw, -1);
+
+        return MinecraftVersion.of(raw, protocol);
+    }
+
+    private static Integer trySharedConstants() {
+        try {
+            Object result = ReflectionClass.of("net.minecraft.SharedConstants")
+                    .getMethod("getProtocolVersion")
+                    .invoke();
+            if (result instanceof Integer) return (Integer) result;
+        } catch (Throwable ignored) {}
+
+        try {
+            String serverPkg = Bukkit.getServer().getClass().getPackage().getName();
+            String nmsVersion = serverPkg.substring(serverPkg.lastIndexOf('.') + 1);
+
+            Object gameVersion = ReflectionClass.of("net.minecraft.server." + nmsVersion + ".SharedConstants")
+                    .getMethod("a")
+                    .invoke();
+
+            if (gameVersion != null) {
+                Object result = ReflectionClass.of(gameVersion.getClass())
+                        .getMethod("getProtocolVersion")
+                        .invoke(gameVersion);
+                if (result instanceof Integer) return (Integer) result;
+            }
+        } catch (Throwable ignored) {}
+
+        return null;
+    }
+
+    private static Integer tryPacketEvents() {
+
+        if (!ReflectionClass.exists("com.github.retrooper.packetevents.PacketEvents")) return null;
+
+        ReflectionObject api = ReflectionClass.of("com.github.retrooper.packetevents.PacketEvents")
+                .getMethod("getAPI")
+                .invokeToRObject();
+
+        return api.getMethod("getServerManager")
+                .invokeToRObject()
+                .getMethod("getVersion")
+                .invokeToRObject()
+                .getMethod("getProtocolVersion")
+                .invoke();
     }
 }

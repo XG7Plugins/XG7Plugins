@@ -29,7 +29,7 @@ import com.xg7plugins.api.tasks.TaskManager;
 import com.xg7plugins.api.text.Text;
 import com.xg7plugins.api.utils.time.Time;
 import com.xg7plugins.modules.cache.Cache;
-import com.xg7plugins.modules.cache.CacheModule;
+import com.xg7plugins.modules.cache.CacheManager;
 import com.xg7plugins.modules.cache.CacheOptions;
 import com.xg7plugins.spigot.platform.BukkitPlatform;
 import org.bukkit.entity.Entity;
@@ -48,8 +48,8 @@ public class TestCommand implements Command {
 
     private final Cache<String, String> testCache;
 
-    public TestCommand(CacheModule module) {
-        this.testCache = module.create(
+    public TestCommand(CacheManager cacheManager) {
+        this.testCache = cacheManager.create(
                 CorePlugin.get().getHost(),
                 "test",
                 CacheOptions.builder().expireTime(Time.seconds(10)).expireAfterWrite(true).localOnly(true).build()
