@@ -1,0 +1,40 @@
+plugins {
+    id 'java'
+    id 'com.gradleup.shadow' version '8.3.11'
+}
+
+group = 'com.xg7plugins.modules'
+version = rootProject.version
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://repo.codemc.io/repository/maven-releases/' }
+    maven { url = 'https://repo.codemc.io/repository/maven-snapshots/' }
+}
+
+dependencies {
+    compileOnly project(':core-api')
+
+    compileOnly 'com.github.retrooper:packetevents-api:2.14.0'
+    compileOnly 'net.kyori:adventure-api:4.26.1'
+
+    // Full Spigot 1.7.8 server jar from BuildTools — provides
+    // net.minecraft.util.io.netty.* (ChannelDuplexHandler etc.) for Legacy17ChannelHandler.
+    // compileOnly: never packaged; only used to compile the 1.7 backend.
+    compileOnly files("${rootDir}/buildTools/spigot-1.7.8.jar")
+
+    testImplementation project(':core-api')
+    // NOTE: PacketEvents intentionally NOT on the test runtime classpath —
+    // NMSIsolationTest verifies NMSManager loads without it (NoClassDefFoundError guard).
+    testImplementation platform('org.junit:junit-bom:5.10.0')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('assemble') {
+    dependsOn(tasks.named('shadowJar'))
+}
+
+test {
+    useJUnitPlatform()
+}

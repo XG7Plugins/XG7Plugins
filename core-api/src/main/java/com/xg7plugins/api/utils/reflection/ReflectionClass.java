@@ -11,6 +11,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -100,6 +101,18 @@ public class ReflectionClass {
         }
     }
 
+    public List<Field> getStaticFields() {
+        List<Field> fields = new ArrayList<>();
+        Class<?> current = clazz;
+
+        while (current != null && current != Object.class) {
+            fields.addAll(Arrays.asList(current.getDeclaredFields()));
+            current = current.getSuperclass();
+        }
+
+        return fields;
+    }
+
     /**
      * Gets an enum constant from an enum class.
      *
@@ -135,6 +148,15 @@ public class ReflectionClass {
     @Contract("_ -> new")
     public static @NotNull ReflectionClass of(Class<?> clazz) {
         return new ReflectionClass(clazz);
+    }
+
+    public boolean hasMethod(String name, Class<?>... parameterTypes) {
+        try {
+            clazz.getMethod(name, parameterTypes);
+        } catch (NoSuchMethodException e) {
+            return false;
+        }
+        return true;
     }
 
     /**

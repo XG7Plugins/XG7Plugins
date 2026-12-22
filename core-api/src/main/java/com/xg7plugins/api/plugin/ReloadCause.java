@@ -99,24 +99,10 @@ public class ReloadCause {
      * @return The corresponding ReloadCause instance, or null if not found
      */
     public static ReloadCause of(Plugin plugin, String name) {
-        switch (StringCases.toUpperCase(name)) {
-            case "ALL":
-                return ReloadCause.ALL;
-            case "EVENTS":
-                return ReloadCause.EVENTS;
-            case "TASKS":
-                return ReloadCause.TASKS;
-            case "COMMANDS":
-                return ReloadCause.COMMANDS;
-            case "EXTENSIONS":
-                return ReloadCause.EXTENSIONS;
-            case "MODULES":
-                return ReloadCause.MODULES;
-            default:
-                List<ReloadCause> custom = customCauses.get(plugin.id());
-                if (custom == null) return null;
-                return custom.stream().filter(cause -> cause.getName().equalsIgnoreCase(name)).findFirst().orElse(null);
-        }
+        if (plugin == null) return of(name);
+        List<ReloadCause> custom = customCauses.get(plugin.id());
+        if (custom == null) return null;
+        return custom.stream().filter(cause -> cause.getName().equalsIgnoreCase(name)).findFirst().orElse(null);
     }
 
     public static ReloadCause of(String name) {

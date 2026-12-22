@@ -77,5 +77,6 @@ public class CacheModule implements Module {
         if (cause != null && !cause.equals(ID) && !cause.equals(ReloadCause.MODULES)) return;
 
         core.getPluginLogger().info("reload", "Reloading cache module...");
+        manager.getCaches().values().forEach(c -> c.clear().join());
     }
 }

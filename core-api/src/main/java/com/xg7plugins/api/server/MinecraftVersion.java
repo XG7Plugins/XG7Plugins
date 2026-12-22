@@ -48,7 +48,7 @@ public final class MinecraftVersion implements Comparable<MinecraftVersion> {
         PROTOCOL_MAP.put("1.13.2", 404);
     }
 
-    public static final int PROTOCOL_1_8_8 = 47;
+    public static final int PROTOCOL_1_8 = 47;
     public static final int PROTOCOL_1_9 = 107;
     public static final int PROTOCOL_1_12_2 = 340;
     public static final int PROTOCOL_1_13 = 393;
@@ -74,6 +74,10 @@ public final class MinecraftVersion implements Comparable<MinecraftVersion> {
 
     public boolean isAtLeast(int minProtocol) {
         return this.protocol >= minProtocol;
+    }
+
+    public boolean isNewerThan(int minProtocol) {
+        return this.protocol > minProtocol;
     }
 
     public boolean isOlderThan(int maxProtocol) {

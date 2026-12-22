@@ -2,14 +2,13 @@ package com.xg7plugins.api.dependency;
 
 import com.xg7plugins.api.command.CommandManager;
 import com.xg7plugins.api.module.Module;
-import com.xg7plugins.api.module.ModuleManager;
 import com.xg7plugins.api.platform.Platform;
 import com.xg7plugins.api.plugin.CorePlugin;
 import com.xg7plugins.api.plugin.Plugin;
 import com.xg7plugins.api.plugin.PluginMetadata;
 import com.xg7plugins.api.server.MinecraftVersion;
 import com.xg7plugins.api.utils.PluginLogger;
-import org.junit.jupiter.api.AfterEach;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -475,7 +474,7 @@ class DependencyManagerTest {
         }
 
         @Override
-        public com.xg7plugins.api.actor.PlatformPlayer getPlayer(Object player) {
+        public com.xg7plugins.api.actor.@NotNull PlatformPlayer getPlayer(Object player) {
             throw new UnsupportedOperationException();
         }
 
@@ -485,17 +484,17 @@ class DependencyManagerTest {
         }
 
         @Override
-        public com.xg7plugins.api.actor.OfflinePlatformPlayer getOfflinePlatformPlayer(Object player) {
+        public com.xg7plugins.api.actor.@NotNull OfflinePlatformPlayer getOfflinePlatformPlayer(Object player) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public com.xg7plugins.api.actor.OfflinePlatformPlayer getOfflinePlatformPlayer(String name) {
+        public com.xg7plugins.api.actor.@NotNull OfflinePlatformPlayer getOfflinePlatformPlayer(String name) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public com.xg7plugins.api.actor.OfflinePlatformPlayer getOfflinePlatformPlayer(java.util.UUID id) {
+        public com.xg7plugins.api.actor.@NotNull OfflinePlatformPlayer getOfflinePlatformPlayer(java.util.UUID id) {
             throw new UnsupportedOperationException();
         }
 

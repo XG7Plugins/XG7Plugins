@@ -6,6 +6,7 @@ import lombok.SneakyThrows;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -108,6 +109,18 @@ public class ReflectionObject {
 
     public ReflectionObject getFieldRObject(String name) {
         return ReflectionObject.of(getField(name));
+    }
+
+    public List<Field> getFields() {
+        List<Field> fields = new ArrayList<>();
+        Class<?> current = objectClass;
+
+        while (current != null && current != Object.class) {
+            fields.addAll(Arrays.asList(current.getDeclaredFields()));
+            current = current.getSuperclass();
+        }
+
+        return fields;
     }
 
     /**
